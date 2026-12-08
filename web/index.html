@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora Estadística</title>
+<!-- Todo se carga desde la carpeta vendor/: funciona sin internet -->
+<link rel="stylesheet" href="vendor/fuentes/fuentes.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="cabecera">
+    <h1><span aria-hidden="true">Σ</span> Calculadora Estadística</h1>
+    <p>Estadística Computacional · elige un tema y resuelve los ejercicios paso a paso.</p>
+  </header>
+
+  <div class="layout">
+    <!-- ===== Índice por unidad ===== -->
+    <nav class="indice" aria-label="Temas">
+      <div class="unidad">
+        <h2>Unidad 1<span>Estadística descriptiva</span></h2>
+        <ol>
+          <li><a href="#u1-conceptos" data-tema="u1-conceptos">Conceptos y medidas cualitativas</a></li>
+          <li><a href="#u1-organizacion" data-tema="u1-organizacion">Organización de datos</a></li>
+          <li><a href="#u1-posicion" data-tema="u1-posicion">Medidas de posición</a></li>
+          <li><a href="#u1-dispersion" data-tema="u1-dispersion">Medidas de dispersión</a></li>
+        </ol>
+      </div>
+      <div class="unidad">
+        <h2>Unidad 4<span>Inferencia estadística</span></h2>
+        <ol>
+          <li><a href="#u4-intervalos" data-tema="u4-intervalos">Estimación e intervalos de confianza</a></li>
+          <li><a href="#u4-hipotesis" data-tema="u4-hipotesis">Pruebas de hipótesis Z y t</a></li>
+          <li><a href="#u4-chi" data-tema="u4-chi">Chi-cuadrado de independencia</a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <main>
+      <!-- Caja de datos compartida: se mueve al tema activo que la usa -->
+      <section class="hoja datos" id="cajaDatos" aria-labelledby="t-datos">
+        <div class="datos-cab">
+          <h3 id="t-datos">Tus datos</h3>
+          <label class="check"><input type="checkbox" id="comaDecimal"> Usar coma decimal (3,5)</label>
+        </div>
+        <textarea id="datos" spellcheck="false" aria-describedby="estadoDatos" placeholder="Ejemplo: 32, 35, 37, 40, 40, 42, 45, 48, 50, 55"></textarea>
+        <div class="fila">
+          <span class="ayuda">Separa con comas, espacios, punto y coma o saltos de línea.</span>
+          <span class="espacio"></span>
+          <span class="ejemplos" id="ejemplosDatos"></span>
+          <button type="button" class="sec" id="btnLimpiar">Borrar</button>
+        </div>
+        <p class="estado" id="estadoDatos" role="status"></p>
+      </section>
+
+      <!-- ================= UNIDAD 1 · TEMA 1 ================= -->
+      <article class="tema" id="u1-conceptos" hidden>
+        <p class="ubicacion">Unidad 1 · Tema 1 · Parte 1</p>
+        <h2>Conceptos y medidas cualitativas</h2>
+        <p class="intro">Para variables cualitativas con dos valores <i>a</i> y <i>b</i> se usan razones, índices, proporciones, porcentajes y tasas.</p>
+
+        <section class="hoja">
+          <h3>Razón, índice, proporción y porcentaje</h3>
+          <div class="form">
+            <label>Nombre de a<input type="text" id="cNomA" value="Aprobados"></label>
+            <label>Valor de a<input type="number" id="cA" value="60" step="any"></label>
+            <label>Nombre de b<input type="text" id="cNomB" value="Reprobados"></label>
+            <label>Valor de b<input type="number" id="cB" value="20" step="any"></label>
+          </div>
+          <div class="resultado" id="cRes1" aria-live="polite"></div>
+        </section>
+
+        <div class="dos">
+          <section class="hoja">
+            <h3>Porcentaje de cambio</h3>
+            <div class="form">
+              <label>Valor inicial<input type="number" id="cIni" value="40" step="any"></label>
+              <label>Valor final<input type="number" id="cFin" value="50" step="any"></label>
+            </div>
+            <div class="resultado" id="cRes2" aria-live="polite"></div>
+          </section>
+          <section class="hoja">
+            <h3>Porcentaje de error</h3>
+            <div class="form">
+              <label>Valor exacto A<input type="number" id="cExacto" value="25" step="any"></label>
+              <label>Valor aproximado B<input type="number" id="cAprox" value="27" step="any"></label>
+            </div>
+            <div class="resultado" id="cRes3" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <section class="hoja">
+          <h3>Tasa</h3>
+          <div class="form">
+            <label>Nº de ocurrencias<input type="number" id="cOcu" value="20000" step="any"></label>
+            <label>Nº de población<input type="number" id="cPob" value="8000000" step="any"></label>
+            <label>Potencia n (10ⁿ)<input type="number" id="cPot" value="3" min="0" max="9" step="1"></label>
+          </div>
+          <div class="resultado" id="cRes4" aria-live="polite"></div>
+        </section>
+
+        <details class="hoja repaso">
+          <summary>Repaso de conceptos</summary>
+          <dl>
+            <dt>Población (N)</dt><dd>Conjunto bien definido de unidades de observación, en un espacio y tiempo determinados.</dd>
+            <dt>Muestra (n)</dt><dd>Parte de la población elegida con una técnica de muestreo (probabilístico o no probabilístico).</dd>
+            <dt>Parámetro</dt><dd>Valor que describe a la población (μ, σ). Se calcula con todos los datos.</dd>
+            <dt>Estadígrafo</dt><dd>Valor que describe a la muestra (x̄, s). Decidir con él implica cierta incertidumbre.</dd>
+            <dt>Variable cualitativa</dt><dd>Nominal (sin orden: estado civil) u ordinal (con orden: grado académico).</dd>
+            <dt>Variable cuantitativa</dt><dd>Discreta (conteo: número de errores) o continua (medición: peso, temperatura).</dd>
+            <dt>Escalas de medición</dt><dd>Nominal, ordinal, de intervalo (el cero es solo referencia) y de razón (parte de un cero real).</dd>
+          </dl>
+        </details>
+      </article>
+
+      <!-- ================= UNIDAD 1 · TEMA 2 ================= -->
+      <article class="tema" id="u1-organizacion" data-usa-datos hidden>
+        <p class="ubicacion">Unidad 1 · Tema 1 · Parte 2</p>
+        <h2>Organización de datos</h2>
+        <p class="intro">Construye la tabla estadística con frecuencias absolutas, relativas y porcentuales, simples y acumuladas.</p>
+        <div class="slot-datos"></div>
+        <section class="hoja">
+          <div class="form">
+            <label>Técnica
+              <select id="oTecnica">
+                <option value="sturges">Sturges: k = 1 + 3,3·log(n)</option>
+                <option value="maximo">Máximo entero: k = [|10·log(n)|]</option>
+                <option value="arbitraria">Distribución arbitraria (tú eliges k)</option>
+                <option value="inspeccion">Simple inspección (menos de 10 valores)</option>
+                <option value="cualitativa">Variable cualitativa (categorías)</option>
+              </select>
+            </label>
+            <label id="oKLabel" hidden>Número de intervalos k<input type="number" id="oK" value="5" min="1" max="40" step="1"></label>
+          </div>
+          <div id="oRes"></div>
+        </section>
+      </article>
+
+      <!-- ================= UNIDAD 1 · TEMA 3 ================= -->
+      <article class="tema" id="u1-posicion" data-usa-datos hidden>
+        <p class="ubicacion">Unidad 1 · Tema 1 · Parte 3</p>
+        <h2>Medidas de posición</h2>
+        <p class="intro">Media aritmética, geométrica y armónica, mediana, moda, cuartiles, deciles y percentiles.</p>
+        <div class="selector" role="radiogroup" aria-label="Tipo de datos">
+          <label><input type="radio" name="pModo" value="nc" checked> Datos no clasificados</label>
+          <label><input type="radio" name="pModo" value="c"> Datos clasificados (tabla)</label>
+        </div>
+        <div class="slot-datos"></div>
+        <section class="hoja" id="pTablaBox" hidden>
+          <h3>Tabla de frecuencias</h3>
+          <p class="ayuda">Una fila por intervalo: límite inferior, límite superior y frecuencia fᵢ. Ejemplo: <code>10 20 5</code></p>
+          <textarea id="pTabla" spellcheck="false" rows="6">10 20 3
+20 30 7
+30 40 12
+40 50 10
+50 60 6
+60 70 2</textarea>
+          <div class="fila"><button type="button" id="pDesdeDatos">Armar tabla con mis datos (Sturges)</button></div>
+          <p class="estado" id="pTablaEstado" role="status"></p>
+        </section>
+        <section class="hoja"><div id="pRes"></div></section>
+        <section class="hoja">
+          <h3>Calcular un cuantil</h3>
+          <div class="form">
+            <label>Tipo
+              <select id="pCuantil">
+                <option value="4">Cuartil Qₖ (4 partes)</option>
+                <option value="10">Decil Dₖ (10 partes)</option>
+                <option value="100">Percentil Pₖ (100 partes)</option>
+              </select>
+            </label>
+            <label>k<input type="number" id="pK" value="3" min="1" step="1"></label>
+          </div>
+          <div class="resultado" id="pCuantilRes" aria-live="polite"></div>
+        </section>
+        <section class="hoja">
+          <h3>Media ponderada</h3>
+          <p class="ayuda">Ejemplo del tema: PP = (1·EP + 5·AA + 4·EF) / 10.</p>
+          <div class="form">
+            <label>Valores (notas)<input type="text" id="pPondV" value="90, 60, 35"></label>
+            <label>Pesos<input type="text" id="pPondW" value="1, 5, 4"></label>
+          </div>
+          <div class="resultado" id="pPondRes" aria-live="polite"></div>
+        </section>
+      </article>
+
+      <!-- ================= UNIDAD 1 · TEMA 4 ================= -->
+      <article class="tema" id="u1-dispersion" data-usa-datos hidden>
+        <p class="ubicacion">Unidad 1 · Tema 1 · Parte 4</p>
+        <h2>Medidas de dispersión</h2>
+        <p class="intro">Cuantifican qué tan separados están los datos respecto a la media.</p>
+        <div class="slot-datos"></div>
+        <section class="hoja"><div id="dRes"></div></section>
+        <section class="hoja">
+          <h3>Porcentaje de datos por encima de un límite</h3>
+          <div class="form">
+            <label>Límite<input type="number" id="dLimite" value="150" step="any"></label>
+          </div>
+          <div class="resultado" id="dLimRes" aria-live="polite"></div>
+        </section>
+      </article>
+
+      <!-- ================= UNIDAD 4 · INTERVALOS ================= -->
+      <article class="tema" id="u4-intervalos" hidden>
+        <p class="ubicacion">Unidad 4 · 4.1</p>
+        <h2>Estimación e intervalos de confianza</h2>
+        <p class="intro">Z si se conoce la desviación poblacional σ; t de Student si no se conoce. Para proporciones, Z con aproximación normal.</p>
+        <section class="hoja">
+          <div class="form">
+            <label>Caso
+              <select id="iTipo">
+                <option value="z">Media, σ conocida (Z)</option>
+                <option value="t">Media, σ desconocida (t)</option>
+                <option value="p">Proporción (Z)</option>
+              </select>
+            </label>
+            <label>Nivel de confianza
+              <select id="iNivel">
+                <option value="90">90 %</option>
+                <option value="95" selected>95 %</option>
+                <option value="99">99 %</option>
+              </select>
+            </label>
+          </div>
+          <div class="form" id="iMedia">
+            <label>n<input type="number" id="iN" value="100" min="1" step="1"></label>
+            <label>Media muestral x̄<input type="number" id="iX" value="80" step="any"></label>
+            <label><span id="iDesvLabel">Desviación poblacional σ</span><input type="number" id="iS" value="20" min="0" step="any"></label>
+          </div>
+          <div class="form" id="iProp" hidden>
+            <label>n<input type="number" id="iPn" value="400" min="1" step="1"></label>
+            <label>Éxitos x<input type="number" id="iPx" value="360" min="0" step="1"></label>
+          </div>
+          <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="iEjemplos"></span>
+            <button type="button" class="sec" id="iDesdeDatos">Usar mis datos</button></div>
+          <div class="resultado" id="iRes" aria-live="polite"></div>
+        </section>
+      </article>
+
+      <!-- ================= UNIDAD 4 · HIPÓTESIS ================= -->
+      <article class="tema" id="u4-hipotesis" hidden>
+        <p class="ubicacion">Unidad 4 · 4.2</p>
+        <h2>Pruebas de hipótesis Z y t</h2>
+        <p class="intro">Formular hipótesis, fijar α, elegir la prueba, calcular el estadístico, obtener el valor p y decidir.</p>
+        <section class="hoja">
+          <div class="form">
+            <label>Prueba
+              <select id="hTipo">
+                <option value="z">Z para la media (σ conocida)</option>
+                <option value="t">t para la media (σ desconocida)</option>
+                <option value="p">Z para la proporción</option>
+              </select>
+            </label>
+            <label>Hipótesis alternativa H₁
+              <select id="hCola">
+                <option value="dos">≠ bilateral</option>
+                <option value="izq" selected>&lt; unilateral izquierda</option>
+                <option value="der">&gt; unilateral derecha</option>
+              </select>
+            </label>
+            <label>Valor de referencia (H₀)<input type="number" id="hH0" value="200" step="any"></label>
+            <label>Significación α
+              <select id="hAlfa">
+                <option value="0.10">0,10</option>
+                <option value="0.05" selected>0,05</option>
+                <option value="0.01">0,01</option>
+              </select>
+            </label>
+          </div>
+          <div class="form" id="hMedia">
+            <label>n<input type="number" id="hN" value="64" min="1" step="1"></label>
+            <label>Media muestral x̄<input type="number" id="hX" value="192" step="any"></label>
+            <label><span id="hDesvLabel">Desviación poblacional σ</span><input type="number" id="hS" value="24" min="0" step="any"></label>
+          </div>
+          <div class="form" id="hProp" hidden>
+            <label>n<input type="number" id="hPn" value="500" min="1" step="1"></label>
+            <label>Éxitos x<input type="number" id="hPx" value="465" min="0" step="1"></label>
+          </div>
+          <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="hEjemplos"></span>
+            <button type="button" class="sec" id="hDesdeDatos">Usar mis datos</button></div>
+          <div class="resultado" id="hRes" aria-live="polite"></div>
+        </section>
+        <details class="hoja repaso">
+          <summary>Errores tipo I y tipo II</summary>
+          <div class="tabla-scroll"><table class="centrada">
+            <thead><tr><th>Decisión</th><th>H₀ verdadera</th><th>H₀ falsa</th></tr></thead>
+            <tbody><tr><td>No rechazar H₀</td><td>Correcta</td><td>Error tipo II (β)</td></tr>
+            <tr><td>Rechazar H₀</td><td>Error tipo I (α)</td><td>Correcta (potencia)</td></tr></tbody>
+          </table></div>
+          <p class="nota">El valor p es la probabilidad, suponiendo H₀ cierta, de obtener un resultado igual o más extremo que el observado. No es la probabilidad de que H₀ sea verdadera.</p>
+        </details>
+      </article>
+
+      <!-- ================= UNIDAD 4 · CHI-CUADRADO ================= -->
+      <article class="tema" id="u4-chi" hidden>
+        <p class="ubicacion">Unidad 4 · 4.2.4</p>
+        <h2>Chi-cuadrado de independencia</h2>
+        <p class="intro">Evalúa si dos variables categóricas están asociadas. H₀: son independientes. H₁: existe asociación.</p>
+        <section class="hoja">
+          <p class="ayuda">Primera fila: encabezados de columna. Siguientes: nombre de la fila y sus frecuencias observadas, separados por comas.</p>
+          <textarea id="xTabla" spellcheck="false" rows="5"></textarea>
+          <div class="form angosto">
+            <label>Significación α
+              <select id="xAlfa">
+                <option value="0.10">0,10</option>
+                <option value="0.05" selected>0,05</option>
+                <option value="0.01">0,01</option>
+              </select>
+            </label>
+          </div>
+          <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="xEjemplos"></span></div>
+          <div id="xRes" aria-live="polite"></div>
+        </section>
+      </article>
+    </main>
+  </div>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="js/estadistica.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

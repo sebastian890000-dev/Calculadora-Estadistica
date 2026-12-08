@@ -1,0 +1,5 @@
+Archivos de terceros incluidos para que la calculadora funcione sin internet:
+
+katex/      KaTeX 0.16.9 (https://katex.org) - Licencia MIT, Copyright (c) 2013-2020 Khan Academy and its contributors.
+fuentes/    Atkinson Hyperlegible (Braille Institute) y Bricolage Grotesque (Mathieu Triay),
+            descargadas de Google Fonts - SIL Open Font License 1.1.

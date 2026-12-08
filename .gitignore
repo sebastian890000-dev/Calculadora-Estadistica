@@ -1,0 +1,10 @@
+# Material del curso (PDFs del docente): no se publica
+Temas/
+
+# Configuración local de Claude Code
+.claude/
+
+# Sistema
+Thumbs.db
+Desktop.ini
+.DS_Store
