@@ -362,6 +362,7 @@
           <li><strong>Q₁</strong>: ${pasoCuantilNC(D.q1, "Q₁", 1, 4, n)}</li>
           <li><strong>Q₂</strong>: ${pasoCuantilNC(E.cuantilNC(o, 2, 4), "Q₂", 2, 4, n)}</li>
           <li><strong>Q₃</strong>: ${pasoCuantilNC(D.q3, "Q₃", 3, 4, n)}</li>
+          <li><strong>Q₄</strong>: ${pasoCuantilNC(E.cuantilNC(o, 4, 4), "Q₄", 4, 4, n)}</li>
         </ol>`;
     } else {
       const T = tablaClasificada();
@@ -382,7 +383,9 @@
         <h4>Cuartiles</h4>
         <ol class="pasos" style="list-style:none;padding:0">
           <li><strong>Q₁</strong>: ${pasoCuantilC(M.q1, "Q₁", 1, 4, n)}</li>
+          <li><strong>Q₂</strong>: ${pasoCuantilC(E.cuantilAgrupado(T, 2, 4), "Q₂", 2, 4, n)}</li>
           <li><strong>Q₃</strong>: ${pasoCuantilC(M.q3, "Q₃", 3, 4, n)}</li>
+          <li><strong>Q₄</strong>: ${pasoCuantilC(E.cuantilAgrupado(T, 4, 4), "Q₄", 4, 4, n)}</li>
         </ol>`;
     }
     renderCuantil();
@@ -391,19 +394,20 @@
 
   function renderCuantil() {
     const q = Number($("pCuantil").value), k = Math.round(num("pK")), out = $("pCuantilRes");
-    $("pK").max = q - 1;
+    $("pK").max = q;
     const simbolo = { 4: "Q", 10: "D", 100: "P" }[q] + sub(k);
-    if (!(k >= 1 && k < q)) { out.innerHTML = `<p>k debe estar entre 1 y ${q - 1}.</p>`; return; }
+    if (!(k >= 1 && k <= q)) { out.innerHTML = `<p>k debe estar entre 1 y ${q}.</p>`; return; }
+    const notaMax = k === q ? `<p class="nota">${simbolo} acumula el 100 % de los datos: siempre es el valor máximo (Q₄ = D₁₀ = P₁₀₀).</p>` : "";
     if (modoPosicion() === "nc") {
       if (!D) { out.innerHTML = ""; return; }
       const c = E.cuantilNC(D.ord, k, q);
       out.innerHTML = `<p class="grande">${simbolo} = <mark>${fmt(c.valor)}</mark></p><p>${pasoCuantilNC(c, simbolo, k, q, D.n)}</p>
-        <p class="nota">El ${fmt(k * 100 / q, 2)} % de los datos es menor o igual que ${fmt(c.valor)}.</p>`;
+        <p class="nota">El ${fmt(k * 100 / q, 2)} % de los datos es menor o igual que ${fmt(c.valor)}.</p>${notaMax}`;
     } else {
       const T = tablaClasificada(); if (!T) { out.innerHTML = ""; return; }
       const c = E.cuantilAgrupado(T, k, q);
       out.innerHTML = `<p class="grande">${simbolo} = <mark>${fmt(c.valor)}</mark></p><p>${pasoCuantilC(c, simbolo, k, q, T.n)}</p>
-        <p class="nota">El ${fmt(k * 100 / q, 2)} % de los datos es menor que ${fmt(c.valor)}.</p>`;
+        <p class="nota">El ${fmt(k * 100 / q, 2)} % de los datos es ${k === q ? "menor o igual" : "menor"} que ${fmt(c.valor)}.</p>${notaMax}`;
     }
   }
   $("pCuantil").addEventListener("change", renderCuantil);
