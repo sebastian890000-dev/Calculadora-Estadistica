@@ -7,7 +7,7 @@
 <!-- Todo se carga desde la carpeta vendor/: funciona sin internet -->
 <link rel="stylesheet" href="vendor/fuentes/fuentes.css">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
-<link rel="stylesheet" href="css/estilos.css?v=3">
+<link rel="stylesheet" href="css/estilos.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -50,12 +50,12 @@
           <span class="ayuda">Separa con comas, espacios, punto y coma o saltos de línea.</span>
           <span class="espacio"></span>
           <span class="ejemplos" id="ejemplosDatos"></span>
-          <button type="button" class="sec" id="btnCsv">Cargar CSV</button>
-          <input type="file" id="archivoCsv" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <button type="button" class="sec" id="btnCsv">Cargar Excel o CSV</button>
           <button type="button" class="sec" id="btnLimpiar">Borrar</button>
         </div>
         <div class="fila csv-fila" id="csvFila" hidden>
           <span class="ayuda">Archivo: <strong id="csvNombre"></strong></span>
+          <label class="csv-col" id="csvHojaLabel" hidden>Hoja <select id="csvHoja"></select></label>
           <label class="csv-col">Columna <select id="csvColumna"></select></label>
         </div>
         <p class="estado" id="estadoDatos" role="status"></p>
@@ -156,14 +156,15 @@
         <div class="slot-datos"></div>
         <section class="hoja" id="pTablaBox" hidden>
           <h3>Tabla de frecuencias</h3>
-          <p class="ayuda">Una fila por intervalo: límite inferior, límite superior y frecuencia fᵢ. Ejemplo: <code>10 20 5</code></p>
+          <p class="ayuda">Una fila por intervalo: límite inferior, límite superior y frecuencia fᵢ. Ejemplo: <code>10 20 5</code>. También puedes cargar la tabla desde Excel o CSV (columnas Li, Ls, fi, o una columna con el intervalo [Li; Ls) y otra con fi).</p>
           <textarea id="pTabla" spellcheck="false" rows="6">10 20 3
 20 30 7
 30 40 12
 40 50 10
 50 60 6
 60 70 2</textarea>
-          <div class="fila"><button type="button" id="pDesdeDatos">Armar tabla con mis datos (Sturges)</button></div>
+          <div class="fila"><button type="button" id="pDesdeDatos">Armar tabla con mis datos (Sturges)</button>
+            <button type="button" class="sec" id="pArchivo">Cargar Excel o CSV</button></div>
           <p class="estado" id="pTablaEstado" role="status"></p>
         </section>
         <section class="hoja"><div id="pRes"></div></section>
@@ -188,6 +189,9 @@
             <label>Valores (notas)<input type="text" id="pPondV" value="90, 60, 35"></label>
             <label>Pesos<input type="text" id="pPondW" value="1, 5, 4"></label>
           </div>
+          <div class="fila"><span class="ayuda">Desde un archivo se usan las dos primeras columnas con números: valores y pesos.</span>
+            <button type="button" class="sec" id="pPondArchivo">Cargar Excel o CSV</button></div>
+          <p class="estado" id="pPondEstado" role="status"></p>
           <div class="resultado" id="pPondRes" aria-live="polite"></div>
         </section>
       </article>
@@ -242,6 +246,28 @@
           <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="iEjemplos"></span>
             <button type="button" class="sec" id="iDesdeDatos">Usar mis datos</button></div>
           <div class="resultado" id="iRes" aria-live="polite"></div>
+        </section>
+        <section class="hoja">
+          <h3>Tamaño de muestra y efecto de n</h3>
+          <p class="ayuda">Usa los mismos datos del intervalo de arriba. Para proporciones, escribe el margen como decimal (0,03 = 3 %).</p>
+          <div class="form">
+            <label>Margen de error deseado E<input type="number" id="iME" value="3" min="0" step="any"></label>
+            <label>Otros tamaños n (separados por coma)<input type="text" id="iN2" value="25, 100, 225, 900"></label>
+          </div>
+          <div class="resultado" id="iRes2" aria-live="polite"></div>
+        </section>
+        <section class="hoja">
+          <h3>Sesgo, eficiencia y error cuadrático medio</h3>
+          <p class="ayuda">Una fila por estimador: nombre, valor esperado E(θ̂) y varianza V(θ̂).</p>
+          <div class="form">
+            <label>Parámetro real θ<input type="number" id="sTheta" value="800" step="any"></label>
+          </div>
+          <textarea id="sEst" spellcheck="false" rows="4">A, 800, 64
+B, 800, 144
+C, 815, 25</textarea>
+          <div class="fila"><span class="espacio"></span><button type="button" class="sec" id="sArchivo">Cargar Excel o CSV</button></div>
+          <p class="estado" id="sEstado" role="status"></p>
+          <div class="resultado" id="sRes" aria-live="polite"></div>
         </section>
       </article>
 
@@ -316,7 +342,9 @@
               </select>
             </label>
           </div>
-          <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="xEjemplos"></span></div>
+          <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="xEjemplos"></span>
+            <span class="espacio"></span><button type="button" class="sec" id="xArchivo">Cargar Excel o CSV</button></div>
+          <p class="estado" id="xEstado" role="status"></p>
           <div id="xRes" aria-live="polite"></div>
         </section>
       </article>
@@ -324,7 +352,8 @@
   </div>
 </div>
 <script src="vendor/katex/katex.min.js"></script>
-<script src="js/estadistica.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<input type="file" id="archivoGeneral" accept=".csv,.txt,.xlsx,.xls,.ods,text/csv,text/plain" hidden>
+<script src="js/estadistica.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>

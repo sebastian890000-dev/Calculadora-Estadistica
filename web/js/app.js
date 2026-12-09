@@ -7,6 +7,8 @@
     if (!Number.isFinite(v)) return v > 0 ? "∞" : "−∞";
     return Number(v.toFixed(d)).toLocaleString("es", { maximumFractionDigits: d }).replace("-", "−");
   };
+  // Con decimales fijos: 1,60 en vez de 1,6 (límites de intervalos)
+  const fmtF = (v, d) => !Number.isFinite(v) ? fmt(v) : Number(v.toFixed(d)).toLocaleString("es", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−");
   const pct = v => fmt(v, 2) + " %";
   const num = id => { const v = $(id).value.trim().replace(",", "."); return v === "" ? NaN : Number(v); };
   const sub = s => String(s).replace(/\d/g, d => "₀₁₂₃₄₅₆₇₈₉"[d]);
@@ -14,6 +16,7 @@
   /* ---------- Fórmulas en LaTeX (KaTeX). Sin internet se muestran en texto plano. ---------- */
   const N = (v, d = 4) => fmt(v, d).replace(/−/g, "-").replace(/,/g, "{,}");
   const P = (v, d = 4) => v < 0 ? `(${N(v, d)})` : N(v, d); // número entre paréntesis si es negativo
+  const NF = (v, d) => fmtF(v, d).replace(/−/g, "-").replace(/,/g, "{,}");
   const texSim = s => s.replace(/[₀-₉]+/, m => "_{" + [...m].map(ch => "₀₁₂₃₄₅₆₇₈₉".indexOf(ch)).join("") + "}");
   function texPlano(l) {
     let s = l.replace(/\{,\}/g, ",");
@@ -21,8 +24,8 @@
       .replace(/\\sqrt\[([^\]]*)\]\{([^{}]*)\}/g, "$1√($2)")
       .replace(/\\sqrt\{([^{}]*)\}/g, "√($1)")
       .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)");
-    const griegas = { mu: "μ", sigma: "σ", alpha: "α", chi: "χ", sum: "Σ", cdot: "·", pm: "±", cdots: "…", Rightarrow: "⇒", approx: "≈", prod: "Π", lfloor: "⌊", rfloor: "⌋" };
-    return s.replace(/\\bar\{x\}/g, "x̄").replace(/\\hat\{p\}/g, "p̂").replace(/\\text\{([^}]*)\}/g, "$1")
+    const griegas = { mu: "μ", sigma: "σ", alpha: "α", chi: "χ", sum: "Σ", cdot: "·", pm: "±", cdots: "…", Rightarrow: "⇒", approx: "≈", prod: "Π", lfloor: "⌊", rfloor: "⌋", theta: "θ", quad: "  ", qquad: "    " };
+    return s.replace(/\\bar\{x\}/g, "x̄").replace(/\\hat\{p\}/g, "p̂").replace(/\\hat\{q\}/g, "q̂").replace(/\\hat\{\\theta\}/g, "θ̂").replace(/\\hat\{\\mu\}/g, "μ̂").replace(/\\text\{([^}]*)\}/g, "$1")
       .replace(/\\(left|right)/g, "").replace(/\\([a-zA-Z]+)/g, (m, g) => griegas[g] ?? "").replace(/\\[,;%]/g, m => m === "\\%" ? "%" : " ")
       .replace(/[{}]/g, "");
   }
@@ -33,27 +36,29 @@
   const txb = latex => `<div class="f">${tx(latex, true)}</div>`;
 
   /* ================= Datos compartidos ================= */
-  let D = null, VALORES = [], TEXTO = "";
+  let D = null, VALORES = [], TEXTO = "", DEC_TXT = 0;
+  // Decimales tal como se escribieron ("8,30" tiene 2 aunque valga 8,3)
+  const decimalesTexto = toks => toks.reduce((m, t) => { const i = t.indexOf("."); return /e/i.test(t) || i < 0 ? m : Math.max(m, t.length - i - 1); }, 0);
 
   function leerDatos() {
     const txt = $("datos").value.trim();
-    if (!txt) return { valores: [], malos: [] };
+    if (!txt) return { valores: [], malos: [], dec: 0 };
     const coma = $("comaDecimal").checked;
     const tokens = coma ? txt.split(/[\s;]+/) : txt.split(/[\s,;]+/);
-    const valores = [], malos = [];
+    const valores = [], malos = [], buenos = [];
     for (let tk of tokens) {
       if (!tk) continue;
       if (coma) tk = tk.replace(",", ".");
       const v = Number(tk);
-      if (Number.isFinite(v)) valores.push(v); else malos.push(tk);
+      if (Number.isFinite(v)) { valores.push(v); buenos.push(tk); } else malos.push(tk);
     }
-    return { valores, malos };
+    return { valores, malos, dec: Math.min(decimalesTexto(buenos), 6) };
   }
 
   function actualizarDatos() {
     TEXTO = $("datos").value;
-    const { valores, malos } = leerDatos(), est = $("estadoDatos");
-    VALORES = valores;
+    const { valores, malos, dec } = leerDatos(), est = $("estadoDatos");
+    VALORES = valores; DEC_TXT = dec;
     D = valores.length >= 2 ? E.describir(valores) : null;
     est.className = "estado";
     if (temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa") {
@@ -153,9 +158,9 @@
   function histogramaSVG(filas, dec) {
     const W = 640, H = 280, pl = 40, pr = 12, pt = 10, pb = 44, k = filas.length;
     const maxF = Math.max(...filas.map(r => r.f), 1), bw = (W - pl - pr) / k, Y = f => pt + (H - pt - pb) * (1 - f / maxF);
-    const barras = filas.map((r, i) => `<rect x="${pl + i * bw}" y="${Y(r.f)}" width="${bw}" height="${H - pb - Y(r.f)}" fill="var(--tinta)" fill-opacity=".85" stroke="var(--hoja)" stroke-width="1.5"><title>[${fmt(r.li, dec)} ; ${fmt(r.ls, dec)}): ${r.f}</title></rect>`).join("");
+    const barras = filas.map((r, i) => `<rect x="${pl + i * bw}" y="${Y(r.f)}" width="${bw}" height="${H - pb - Y(r.f)}" fill="var(--tinta)" fill-opacity=".85" stroke="var(--hoja)" stroke-width="1.5"><title>[${fmtF(r.li, dec)} ; ${fmtF(r.ls, dec)}): ${r.f}</title></rect>`).join("");
     const poli = filas.map((r, i) => `${pl + i * bw + bw / 2},${Y(r.f)}`).join(" ");
-    const etq = filas.map((r, i) => `<text x="${pl + i * bw}" y="${H - pb + 16}" text-anchor="middle">${fmt(r.li, dec)}</text>`).join("") + `<text x="${W - pr}" y="${H - pb + 16}" text-anchor="end">${fmt(filas[k - 1].ls, dec)}</text>`;
+    const etq = filas.map((r, i) => `<text x="${pl + i * bw}" y="${H - pb + 16}" text-anchor="middle">${fmtF(r.li, dec)}</text>`).join("") + `<text x="${W - pr}" y="${H - pb + 16}" text-anchor="end">${fmtF(filas[k - 1].ls, dec)}</text>`;
     return `<figure class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histograma con polígono de frecuencias">
       <g font-size="12" fill="var(--suave)">${ejesY(maxF, Y, pl, W, pr)}${etq}<text x="${(W + pl) / 2}" y="${H - 4}" text-anchor="middle">Límites de clase</text></g>
       ${barras}<polyline points="${poli}" fill="none" stroke="var(--resaltador)" stroke-width="3"/>
@@ -232,7 +237,7 @@
     const d = Math.max(dec, 0);
     return `<div class="tabla-scroll"><table>
       <thead><tr>${conIntervalo ? "<th>Intervalo Iᵢ</th><th>Marca xᵢ</th>" : "<th>xᵢ</th>"}<th>fᵢ</th><th>hᵢ</th><th>pᵢ %</th><th>Fᵢ</th><th>Hᵢ</th><th>Pᵢ %</th></tr></thead>
-      <tbody>${filas.map(r => `<tr>${conIntervalo ? `<td>[${fmt(r.li, d)} ; ${fmt(r.ls, d)})</td><td>${fmt(r.xi, d + 1)}</td>` : `<td>${fmt(r.xi, d)}</td>`}<td>${r.f}</td><td>${fmt(r.h)}</td><td>${fmt(r.p, 2)}</td><td>${r.F}</td><td>${fmt(r.H)}</td><td>${fmt(r.P, 2)}</td></tr>`).join("")}
+      <tbody>${filas.map(r => `<tr>${conIntervalo ? `<td>[${fmtF(r.li, d)} ; ${fmtF(r.ls, d)})</td><td>${fmt(r.xi, d + 1)}</td>` : `<td>${fmtF(r.xi, d)}</td>`}<td>${r.f}</td><td>${fmt(r.h)}</td><td>${fmt(r.p, 2)}</td><td>${r.F}</td><td>${fmt(r.H)}</td><td>${fmt(r.P, 2)}</td></tr>`).join("")}
       <tr class="total"><td>Total</td>${conIntervalo ? "<td></td>" : ""}<td>${filas.at(-1).F}</td><td>1</td><td>100</td><td></td><td></td><td></td></tr></tbody></table></div>`;
   }
 
@@ -262,15 +267,15 @@
     if (VALORES.length < 2) { out.innerHTML = sinDatos(); return; }
     const n = VALORES.length;
     if (tec === "inspeccion") {
-      const filas = E.inspeccion(VALORES), dec = E.decimales(VALORES);
+      const filas = E.inspeccion(VALORES), dec = Math.max(E.decimales(VALORES), DEC_TXT);
       out.innerHTML = `<h3>Técnica de simple inspección: ${filas.length} valores distintos</h3>
         ${filas.length >= 10 ? `<p class="estado error">Hay ${filas.length} valores distintos. Esta técnica es para menos de 10; usa Sturges o máximo entero.</p>` : ""}
         ${tablaCuantitativa(filas, dec, false)}
-        ${columnasSVG(filas.map(r => fmt(r.xi, dec)), filas.map(r => r.f), "Diagrama de bastones", true)}`;
+        ${columnasSVG(filas.map(r => fmtF(r.xi, dec)), filas.map(r => r.f), "Diagrama de bastones", true)}`;
       return;
     }
     const kArb = Math.max(1, Math.round(num("oK")) || 5);
-    const A = E.agrupar(VALORES, tec, kArb), d = A.dec;
+    const A = E.agrupar(VALORES, tec, kArb, DEC_TXT), d = A.dec;
     const avisos = [];
     if (n <= 14) avisos.push("Esta técnica requiere más de 14 datos.");
     if (tec === "maximo" && (n < 30 || n > 300)) avisos.push("La técnica del máximo entero se aplica con 30 a 300 datos.");
@@ -280,12 +285,12 @@
       ${avisos.map(a => `<p class="estado error">${a}</p>`).join("")}
       <ol class="pasos">
         <li><strong>Número de datos:</strong> n = ${n}</li>
-        <li><strong>Alcance:</strong> ${tx(`a=[d\\,;\\,D]=[${N(A.d, d)}\\,;\\,${N(A.D, d)}]`)}</li>
-        <li><strong>Longitud de alcance:</strong> ${tx(`l_a=D-d+c=${N(A.D, d)}-${P(A.d, d)}+${N(A.c, d)}=${N(A.la, d)}`)} <span class="nota">(c = ${fmt(A.c, d)} porque los datos tienen ${d === 0 ? "valores enteros" : d + " decimal" + (d > 1 ? "es" : "")})</span></li>
+        <li><strong>Alcance:</strong> ${tx(`a=[d\\,;\\,D]=[${NF(A.d, d)}\\,;\\,${NF(A.D, d)}]`)}</li>
+        <li><strong>Longitud de alcance:</strong> ${tx(`l_a=D-d+c=${NF(A.D, d)}-${A.d < 0 ? `(${NF(A.d, d)})` : NF(A.d, d)}+${NF(A.c, d)}=${NF(A.la, d)}`)} <span class="nota">(c = ${fmtF(A.c, d)} porque los datos tienen ${d === 0 ? "valores enteros" : d + " decimal" + (d > 1 ? "es" : "")})</span></li>
         <li><strong>Número de clases:</strong> ${tec === "sturges" ? tx(`k=1+3{,}3\\log(${n})=${N(A.kCruda, 3)}\\approx ${A.k}`)
           : tec === "maximo" ? tx(`k=\\lfloor 10\\log(${n})\\rfloor=\\lfloor ${N(A.kCruda, 3)}\\rfloor=${A.k}`)
           : `${tx(`k=${A.k}`)} <span class="nota">(elegido por el investigador)</span>`}</li>
-        <li><strong>Tamaño de clase:</strong> ${tx(`t=\\frac{l_a}{k}=\\frac{${N(A.la, d)}}{${A.k}}=${N(A.tCruda, 4)}\\;\\Rightarrow\\;t=${N(A.t, d)}`)} <span class="nota">(redondeado hacia arriba a la precisión de los datos)</span></li>
+        <li><strong>Tamaño de clase:</strong> ${tx(`t=\\frac{l_a}{k}=\\frac{${NF(A.la, d)}}{${A.k}}=${N(A.tCruda, 4)}\\;\\Rightarrow\\;t=${NF(A.t, d)}`)} <span class="nota">(redondeado hacia arriba a la precisión de los datos)</span></li>
         <li><strong>Configuración de la tabla:</strong></li>
       </ol>
       ${tablaCuantitativa(A.filas, d, true)}
@@ -302,21 +307,22 @@
   }));
 
   function leerTabla() {
-    const filas = [], errores = [];
+    const filas = [], errores = [], toks = [];
     $("pTabla").value.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach((l, i) => {
-      const p = l.replace(/[\[\]();]/g, " ").split(/[\s,]+/).filter(Boolean).map(Number);
+      const t = l.replace(/[\[\]();]/g, " ").split(/[\s,]+/).filter(Boolean), p = t.map(Number);
+      toks.push(...t.slice(0, 2));
       if (p.length >= 3 && p.slice(0, 3).every(Number.isFinite) && p[1] > p[0] && p[2] >= 0) filas.push({ li: p[0], ls: p[1], f: p[2] });
       else errores.push(i + 1);
     });
-    return { filas, errores };
+    return { filas, errores, dec: Math.min(decimalesTexto(toks), 6) };
   }
 
   function tablaClasificada() {
-    const { filas, errores } = leerTabla(), est = $("pTablaEstado");
+    const { filas, errores, dec } = leerTabla(), est = $("pTablaEstado");
     est.className = errores.length ? "estado error" : "estado";
     est.textContent = errores.length ? `Revisa la fila ${errores.join(", ")}: debe tener límite inferior, límite superior mayor y frecuencia.` : "";
     if (!filas.length || filas.reduce((a, r) => a + r.f, 0) === 0) return null;
-    return E.completarTabla(filas);
+    return { ...E.completarTabla(filas), dec };
   }
 
   function pasoCuantilNC(c, simbolo, k, q, n) {
@@ -362,9 +368,9 @@
       if (!T) { out.innerHTML = sinDatos("Escribe la tabla de frecuencias arriba."); renderCuantil(); return; }
       const M = E.medidasAgrupadas(T), n = T.n;
       out.innerHTML = `<h3>Datos clasificados (n = ${n})</h3>
-        <div class="tabla-scroll"><table><thead><tr><th>Iᵢ</th><th>xᵢ</th><th>fᵢ</th><th>Fᵢ</th><th>xᵢ·fᵢ</th></tr></thead><tbody>
-        ${T.filas.map((r, i) => `<tr class="${i === M.mediana.i || i === M.moda.i ? "marcada" : ""}"><td>[${fmt(r.li)} ; ${fmt(r.ls)})</td><td>${fmt(r.xi)}</td><td>${r.f}</td><td>${r.F}</td><td>${fmt(r.xi * r.f)}</td></tr>`).join("")}
-        <tr class="total"><td>Total</td><td></td><td>${n}</td><td></td><td>${fmt(M.sxf)}</td></tr></tbody></table></div>
+        <div class="tabla-scroll"><table><thead><tr><th>Iᵢ</th><th>xᵢ</th><th>fᵢ</th><th>hᵢ</th><th>pᵢ %</th><th>Fᵢ</th><th>Hᵢ</th><th>Pᵢ %</th><th>xᵢ·fᵢ</th></tr></thead><tbody>
+        ${T.filas.map((r, i) => `<tr class="${i === M.mediana.i || i === M.moda.i ? "marcada" : ""}"><td>[${fmtF(r.li, T.dec)} ; ${fmtF(r.ls, T.dec)})</td><td>${fmt(r.xi)}</td><td>${r.f}</td><td>${fmt(r.h)}</td><td>${fmt(r.h * 100, 2)}</td><td>${r.F}</td><td>${fmt(r.F / n)}</td><td>${fmt(r.F / n * 100, 2)}</td><td>${fmt(r.xi * r.f)}</td></tr>`).join("")}
+        <tr class="total"><td>Total</td><td></td><td>${n}</td><td>1</td><td>100</td><td></td><td></td><td></td><td>${fmt(M.sxf)}</td></tr></tbody></table></div>
         <p class="nota">Filas resaltadas: clase mediana (${M.mediana.i + 1}) y clase modal (${M.moda.i + 1}).</p>
         <div class="medidas" style="margin-top:14px">
           <div class="medida"><h4>Media aritmética x̄</h4><p class="v"><mark>${fmt(M.media)}</mark></p>${txb(`\\bar{x}=\\frac{\\sum x_i f_i}{n}=\\frac{${N(M.sxf)}}{${n}}`)}</div>
@@ -507,44 +513,137 @@
     $("iMedia").hidden = tp === "p"; $("iProp").hidden = tp !== "p"; $("iDesdeDatos").hidden = tp === "p";
     $("iDesvLabel").textContent = tp === "z" ? "Desviación poblacional σ" : "Desviación muestral s";
   }
-  function renderIntervalo() {
-    ajustarIntervalo();
-    const tp = $("iTipo").value, nivel = Number($("iNivel").value), a = 1 - nivel / 100, out = $("iRes");
+  function datosIntervalo() {
+    const tp = $("iTipo").value, nivel = Number($("iNivel").value);
     if (tp === "p") {
       const n = num("iPn"), x = num("iPx");
-      if (!(n >= 1) || !(x >= 0) || x > n) { out.innerHTML = "<p>Los éxitos x deben estar entre 0 y n.</p>"; return; }
-      const ph = x / n, z = E.normInv(1 - a / 2), ee = Math.sqrt(ph * (1 - ph) / n), Em = z * ee;
-      const li = Math.max(0, ph - Em), ls = Math.min(1, ph + Em);
-      out.innerHTML = `
-        <p>Estimación puntual: ${tx(`\\hat{p}=\\frac{x}{n}=\\frac{${x}}{${n}}=${N(ph)}`)} (${pct(ph * 100)})</p>
-        <p class="grande">IC ${nivel} %: <mark>${tx(`${N(li)}<p<${N(ls)}`)}</mark></p>
-        <ol class="pasos">
-          <li>Valor crítico: ${tx(`z_{\\alpha/2}=z_{${N(a / 2, 3)}}=${N(z, 3)}`)}</li>
-          <li>Error estándar: ${tx(`EE=\\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{n}}=\\sqrt{\\frac{${N(ph)}\\cdot ${N(1 - ph)}}{${n}}}=${N(ee)}`, true)}</li>
-          <li>Margen de error: ${tx(`E=z_{\\alpha/2}\\cdot EE=${N(z, 3)}\\cdot ${N(ee)}=${N(Em)}`)}</li>
-          <li>Intervalo: ${tx(`\\hat{p}\\pm E=${N(ph)}\\pm ${N(Em)}`)}</li>
-        </ol>
-        <p>Con ${nivel} % de confianza, la proporción poblacional está entre ${pct(li * 100)} y ${pct(ls * 100)}.</p>
-        ${n * ph < 5 || n * (1 - ph) < 5 ? `<p class="estado error">n·p̂ = ${fmt(n * ph, 2)} y n·(1 − p̂) = ${fmt(n * (1 - ph), 2)}: hacen falta al menos 5 éxitos y 5 fracasos para la aproximación normal.</p>` : ""}`;
-      return;
+      if (!(n >= 1) || !(x >= 0) || x > n) return { error: "Los éxitos x deben estar entre 0 y n." };
+      return { tp, nivel, n, x, ph: x / n };
     }
     const n = num("iN"), x = num("iX"), s = num("iS");
-    if (!(n >= 2) || !Number.isFinite(x) || !(s >= 0)) { out.innerHTML = "<p>Completa n (2 o más), la media y la desviación.</p>"; return; }
-    const usaZ = tp === "z", crit = usaZ ? E.normInv(1 - a / 2) : E.tInv(1 - a / 2, n - 1);
-    const ee = s / Math.sqrt(n), Em = crit * ee, sim = usaZ ? "σ" : "s";
-    out.innerHTML = `
-      <p>Estimación puntual: x̄ = <strong>${fmt(x)}</strong></p>
-      <p class="grande">IC ${nivel} %: <mark>${tx(`${N(x - Em)}<\\mu<${N(x + Em)}`)}</mark></p>
-      <ol class="pasos">
-        <li>${usaZ ? `σ conocida → distribución normal Z` : `σ desconocida → t de Student con ${tx(`gl=n-1=${n - 1}`)}`}</li>
-        <li>Valor crítico: ${tx(`${usaZ ? "z" : "t"}_{\\alpha/2}=${N(crit, 3)}`)}</li>
-        <li>Error estándar: ${tx(`EE=\\frac{${usaZ ? "\\sigma" : "s"}}{\\sqrt{n}}=\\frac{${N(s)}}{\\sqrt{${n}}}=${N(ee)}`, true)}</li>
-        <li>Margen de error: ${tx(`E=${usaZ ? "z" : "t"}_{\\alpha/2}\\cdot EE=${N(crit, 3)}\\cdot ${N(ee)}=${N(Em)}`)}</li>
-        <li>Intervalo: ${tx(`\\bar{x}\\pm E=${N(x)}\\pm ${N(Em)}`)}</li>
-      </ol>
-      <p>Con ${nivel} % de confianza, la media poblacional está entre ${fmt(x - Em)} y ${fmt(x + Em)}.</p>
-      ${usaZ ? "" : `<p class="nota">Supone independencia y normalidad aproximada de los datos.</p>`}`;
+    if (!(n >= 2) || !Number.isFinite(x) || !(s >= 0)) return { error: "Completa n (2 o más), la media y la desviación." };
+    return { tp, nivel, n, x, s };
   }
+  // Valor crítico, error estándar y margen para un nivel y un n dados
+  function calcIC(I, nivel, n = I.n) {
+    const a = 1 - nivel / 100;
+    if (I.tp === "p") { const crit = E.normInv(1 - a / 2), ee = Math.sqrt(I.ph * (1 - I.ph) / n); return { crit, ee, Em: crit * ee, c: I.ph }; }
+    const crit = I.tp === "z" ? E.normInv(1 - a / 2) : E.tInv(1 - a / 2, n - 1), ee = I.s / Math.sqrt(n);
+    return { crit, ee, Em: crit * ee, c: I.x };
+  }
+
+  function renderIntervalo() {
+    ajustarIntervalo();
+    const I = datosIntervalo(), out = $("iRes");
+    if (I.error) { out.innerHTML = `<p>${I.error}</p>`; $("iRes2").innerHTML = ""; return; }
+    const { tp, nivel, n, x } = I, a = 1 - nivel / 100, R = calcIC(I, nivel);
+    const comparar = () => {
+      const filas = [90, 95, 99].map(lv => {
+        const r = calcIC(I, lv), li = tp === "p" ? Math.max(0, r.c - r.Em) : r.c - r.Em, ls = tp === "p" ? Math.min(1, r.c + r.Em) : r.c + r.Em;
+        return `<tr class="${lv === nivel ? "marcada" : ""}"><td>${lv} %</td><td>${fmt(r.crit, 3)}</td><td>${fmt(r.Em, tp === "p" ? 6 : 4)}</td><td>[${fmt(li, 4)} ; ${fmt(ls, 4)}]</td><td>${fmt(ls - li, 4)}</td></tr>`;
+      }).join("");
+      return `<h4>Comparación de niveles de confianza</h4>
+        <div class="tabla-scroll"><table><thead><tr><th>Confianza</th><th>${tp === "t" ? "t" : "z"} crítico</th><th>Margen E</th><th>Intervalo</th><th>Amplitud 2E</th></tr></thead><tbody>${filas}</tbody></table></div>
+        <p class="nota">A mayor confianza, mayor valor crítico y un intervalo más amplio, es decir, menos preciso.</p>`;
+    };
+    if (tp === "p") {
+      const ph = I.ph, qh = 1 - ph, { crit: z, ee, Em } = R;
+      const li = Math.max(0, ph - Em), ls = Math.min(1, ph + Em), qi = Math.max(0, qh - Em), qs = Math.min(1, qh + Em);
+      out.innerHTML = `
+        <p>Estimación puntual: ${tx(`\\hat{p}=\\frac{x}{n}=\\frac{${x}}{${n}}=${N(ph)}`)} (${pct(ph * 100)}) y ${tx(`\\hat{q}=1-\\hat{p}=${N(qh)}`)} (${pct(qh * 100)})</p>
+        <p class="grande">IC ${nivel} % de p: <mark>${tx(`${N(li)}<p<${N(ls)}`)}</mark></p>
+        <ol class="pasos">
+          <li>Valor crítico: ${tx(`z_{\\alpha/2}=z_{${N(a / 2, 3)}}=${N(z, 3)}`)}</li>
+          <li>Error estándar: ${tx(`EE=\\sqrt{\\frac{\\hat{p}\\,\\hat{q}}{n}}=\\sqrt{\\frac{${N(ph)}\\cdot ${N(qh)}}{${n}}}=${N(ee, 6)}`, true)}</li>
+          <li>Margen de error: ${tx(`E=z_{\\alpha/2}\\cdot EE=${N(z, 3)}\\cdot ${N(ee, 6)}=${N(Em, 6)}`)}</li>
+          <li>Intervalo de p (éxitos): ${tx(`\\hat{p}\\pm E=${N(ph)}\\pm ${N(Em, 6)}=[${N(li)}\\,;\\,${N(ls)}]`)} → ${pct(li * 100)} a ${pct(ls * 100)}</li>
+          <li>Intervalo de q (fracasos): ${tx(`\\hat{q}\\pm E=${N(qh)}\\pm ${N(Em, 6)}=[${N(qi)}\\,;\\,${N(qs)}]`)} → ${pct(qi * 100)} a ${pct(qs * 100)}</li>
+          <li>Amplitud: ${tx(`2E=${N(2 * Em, 6)}`)}</li>
+        </ol>
+        <p>Con ${nivel} % de confianza, la proporción de éxitos está entre ${pct(li * 100)} y ${pct(ls * 100)}, y la de fracasos entre ${pct(qi * 100)} y ${pct(qs * 100)}.</p>
+        ${n * ph < 5 || n * qh < 5 ? `<p class="estado error">n·p̂ = ${fmt(n * ph, 2)} y n·q̂ = ${fmt(n * qh, 2)}: hacen falta al menos 5 éxitos y 5 fracasos para la aproximación normal.</p>` : ""}
+        ${comparar()}`;
+    } else {
+      const usaZ = tp === "z", s = I.s, { crit, ee, Em } = R;
+      out.innerHTML = `
+        <p>Estimación puntual: ${tx(`\\hat{\\mu}=\\bar{x}=${N(x)}`)}</p>
+        <p class="grande">IC ${nivel} %: <mark>${tx(`${N(x - Em)}<\\mu<${N(x + Em)}`)}</mark></p>
+        <ol class="pasos">
+          <li>${usaZ ? `σ conocida → distribución normal Z` : `σ desconocida → t de Student con ${tx(`gl=n-1=${n - 1}`)}`}</li>
+          <li>Valor crítico: ${tx(`${usaZ ? "z" : "t"}_{\\alpha/2}=${N(crit, 3)}`)}</li>
+          <li>Error estándar: ${tx(`EE=\\frac{${usaZ ? "\\sigma" : "s"}}{\\sqrt{n}}=\\frac{${N(s)}}{\\sqrt{${n}}}=${N(ee)}`, true)}</li>
+          <li>Margen de error: ${tx(`E=${usaZ ? "z" : "t"}_{\\alpha/2}\\cdot EE=${N(crit, 3)}\\cdot ${N(ee)}=${N(Em)}`)}</li>
+          <li>Intervalo: ${tx(`\\bar{x}\\pm E=${N(x)}\\pm ${N(Em)}=[${N(x - Em)}\\,;\\,${N(x + Em)}]`)}</li>
+          <li>Amplitud: ${tx(`2E=${N(2 * Em)}`)}</li>
+        </ol>
+        <p>Con ${nivel} % de confianza, la media poblacional está entre ${fmt(x - Em)} y ${fmt(x + Em)}.</p>
+        ${usaZ ? "" : `<p class="nota">Supone independencia y normalidad aproximada de los datos.</p>`}
+        ${comparar()}`;
+    }
+    renderIntervalo2(I);
+  }
+
+  // Tamaño de muestra mínimo y efecto de cambiar n
+  function renderIntervalo2(I) {
+    const out = $("iRes2"), { tp, nivel, n } = I, a = 1 - nivel / 100, z = E.normInv(1 - a / 2);
+    let Em = num("iME"), html = "";
+    if (tp === "p" && Em >= 1) Em = Em / 100; // 3 → 0,03
+    if (Em > 0) {
+      if (tp === "p") {
+        const pq = I.ph * (1 - I.ph), nr = z * z * pq / (Em * Em), nc = z * z * 0.25 / (Em * Em);
+        html += `<h4>Tamaño de muestra mínimo</h4>
+          ${txb(`n=\\frac{z_{\\alpha/2}^2\\,\\hat{p}\\,\\hat{q}}{E^2}=\\frac{${N(z, 3)}^2\\cdot ${N(I.ph)}\\cdot ${N(1 - I.ph)}}{${N(Em)}^2}=${N(nr)}\\;\\Rightarrow\\;n=${Math.ceil(nr - 1e-9)}`)}
+          <p>Para un margen de ${pct(Em * 100)} con ${nivel} % de confianza hacen falta al menos <mark>${Math.ceil(nr - 1e-9)}</mark> observaciones.</p>
+          <p class="nota">Sin una estimación previa de p se usa p = 0,5 (el caso más exigente): ${tx(`n=\\frac{${N(z, 3)}^2\\cdot 0{,}25}{${N(Em)}^2}=${N(nc)}`)} → ${Math.ceil(nc - 1e-9)}.</p>`;
+      } else {
+        const nr = (z * I.s / Em) ** 2;
+        html += `<h4>Tamaño de muestra mínimo</h4>
+          ${txb(`n=\\left(\\frac{z_{\\alpha/2}\\,${tp === "z" ? "\\sigma" : "s"}}{E}\\right)^2=\\left(\\frac{${N(z, 3)}\\cdot ${N(I.s)}}{${N(Em)}}\\right)^2=${N(nr)}\\;\\Rightarrow\\;n=${Math.ceil(nr - 1e-9)}`)}
+          <p>Para un margen de ${fmt(Em)} con ${nivel} % de confianza hacen falta al menos <mark>${Math.ceil(nr - 1e-9)}</mark> observaciones (se redondea hacia arriba).</p>
+          ${tp === "t" ? `<p class="nota">Con σ desconocida se usa s como estimación y el valor z.</p>` : ""}`;
+      }
+    }
+    const otros = $("iN2").value.split(/[\s,;]+/).map(Number).filter(v => Number.isInteger(v) && v >= 2);
+    if (otros.length) {
+      const base = calcIC(I, nivel);
+      const filas = [...new Set([n, ...otros])].sort((p, q) => p - q).map(m => {
+        const r = calcIC(I, nivel, m), li = tp === "p" ? Math.max(0, r.c - r.Em) : r.c - r.Em, ls = tp === "p" ? Math.min(1, r.c + r.Em) : r.c + r.Em;
+        const red = (base.ee - r.ee) / base.ee * 100;
+        return `<tr class="${m === n ? "marcada" : ""}"><td>${m}</td><td>${fmt(r.ee, 6)}</td><td>${fmt(r.ee * r.ee, 6)}</td><td>${fmt(r.Em, 4)}</td><td>[${fmt(li, 4)} ; ${fmt(ls, 4)}]</td><td>${m === n ? "—" : (red >= 0 ? "−" : "+") + fmt(Math.abs(red), 2) + " %"}</td></tr>`;
+      }).join("");
+      const desv = tp === "p" ? "\\sqrt{\\hat{p}\\hat{q}/n}" : `${tp === "z" ? "\\sigma" : "s"}/\\sqrt{n}`;
+      html += `<h4>Efecto del tamaño de muestra</h4>
+        <p class="ayuda">${tx(`EE=${desv}`)}, ${tx(`V(\\bar{x})=EE^2`)} y reducción del EE respecto a n = ${n}: ${tx(`\\frac{EE_1-EE_2}{EE_1}\\cdot 100`)}. La fila resaltada es la muestra actual.</p>
+        <div class="tabla-scroll"><table><thead><tr><th>n</th><th>Error estándar</th><th>Varianza de la ${tp === "p" ? "proporción" : "media"}</th><th>Margen E</th><th>IC ${nivel} %</th><th>Cambio del EE</th></tr></thead><tbody>${filas}</tbody></table></div>
+        <p class="nota">Con la misma desviación, al aumentar n el error estándar baja en proporción a 1/√n: cuadruplicar n lo reduce a la mitad.</p>`;
+    }
+    out.innerHTML = html || "<p>Escribe un margen de error o algún tamaño de muestra.</p>";
+  }
+  ["iME", "iN2"].forEach(id => $(id).addEventListener("input", renderIntervalo));
+
+  /* ----- Sesgo, eficiencia y ECM ----- */
+  function renderSesgo() {
+    const out = $("sRes"), th = num("sTheta");
+    const est = $("sEst").value.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+      const p = (/[;\t]/.test(l) ? l.split(/\s*[;\t]\s*/) : l.split(/\s*,\s*/)).map(x => x.trim());
+      return { nom: p[0], e: Number((p[1] || "").replace(",", ".")), v: Number((p[2] || "").replace(",", ".")) };
+    }).filter(r => r.nom && Number.isFinite(r.e) && Number.isFinite(r.v) && r.v >= 0);
+    if (!Number.isFinite(th) || !est.length) { out.innerHTML = "<p>Escribe θ y al menos un estimador con su valor esperado y su varianza.</p>"; return; }
+    for (const r of est) { r.sesgo = r.e - th; r.ecm = r.v + r.sesgo ** 2; }
+    const ins = est.filter(r => Math.abs(r.sesgo) < 1e-12), minV = ins.length ? Math.min(...ins.map(r => r.v)) : NaN, minE = Math.min(...est.map(r => r.ecm));
+    const efic = ins.filter(r => r.v === minV).map(r => esc(r.nom)), mejor = est.filter(r => r.ecm === minE).map(r => esc(r.nom));
+    out.innerHTML = `
+      ${txb(`\\text{Sesgo}(\\hat{\\theta})=E(\\hat{\\theta})-\\theta \\qquad ECM(\\hat{\\theta})=V(\\hat{\\theta})+\\text{Sesgo}^2`)}
+      <div class="tabla-scroll"><table><thead><tr><th>Estimador</th><th>E(θ̂)</th><th>Sesgo</th><th>V(θ̂)</th><th>ECM</th><th>¿Insesgado?</th></tr></thead><tbody>
+      ${est.map(r => `<tr class="${r.ecm === minE ? "marcada" : ""}"><td>${esc(r.nom)}</td><td>${fmt(r.e)}</td><td>${fmt(r.sesgo)}</td><td>${fmt(r.v)}</td><td>${fmt(r.ecm)}</td><td>${Math.abs(r.sesgo) < 1e-12 ? "Sí" : "No"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <ol class="pasos">
+        ${est.map(r => `<li>${esc(r.nom)}: ${tx(`\\text{Sesgo}=${N(r.e)}-${P(th)}=${N(r.sesgo)},\\quad ECM=${N(r.v)}+${P(r.sesgo)}^2=${N(r.ecm)}`)}</li>`).join("")}
+      </ol>
+      <p>${ins.length ? `Insesgados: ${ins.map(r => esc(r.nom)).join(", ")}. Entre ellos, el más eficiente (menor varianza) es <mark>${efic.join(", ")}</mark>.` : "Ningún estimador es insesgado."}
+      Con el criterio del ECM, el más conveniente es <mark>${mejor.join(", ")}</mark>.</p>`;
+  }
+  ["sTheta", "sEst"].forEach(id => $(id).addEventListener("input", renderSesgo));
   ["iN", "iX", "iS", "iPn", "iPx"].forEach(id => $(id).addEventListener("input", renderIntervalo));
   ["iTipo", "iNivel"].forEach(id => $(id).addEventListener("change", renderIntervalo));
   botonesEjemplo("iEjemplos", [
@@ -681,8 +780,8 @@
   $("comaDecimal").addEventListener("change", actualizarDatos);
   $("btnLimpiar").addEventListener("click", () => { CSV = null; $("csvFila").hidden = true; $("datos").value = ""; $("datos").focus(); actualizarDatos(); });
 
-  /* ================= Cargar CSV ================= */
-  let CSV = null; // { nombre, cab: [...], filas: [[...]] }
+  /* ================= Cargar archivos (Excel o CSV) ================= */
+  let CSV = null;    // { nombre, sep, hojas, cols } para la caja de datos
 
   function decodificar(buf) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
@@ -690,7 +789,7 @@
   }
 
   function parsearCSV(txt) {
-    txt = txt.replace(/^﻿/, "");
+    txt = txt.replace(/^\uFEFF/, "");
     const primera = txt.split(/\r?\n/).find(l => l.trim()) || "";
     const cuenta = c => primera.split(c).length - 1;
     const sep = ["\t", ";", ","].reduce((a, c) => cuenta(c) > cuenta(a) ? c : a, ",");
@@ -716,37 +815,120 @@
     return { sep, filas };
   }
 
-  // Convierte "3,5" o "1.234,5" a número; si no es número devuelve NaN
-  function numeroCSV(t, sep) {
-    t = t.replace(/\s/g, "");
-    if (!t) return NaN;
-    if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
-    else if (sep !== "," && /^-?\d*,\d+$/.test(t)) t = t.replace(",", ".");
-    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
+  // Excel: cada celda como texto; los números conservan los decimales del formato (8,30 sigue siendo 8.30)
+  function filasHoja(ws) {
+    if (!ws["!ref"]) return [];
+    const R = XLSX.utils.decode_range(ws["!ref"]), filas = [];
+    for (let r = R.s.r; r <= R.e.r; r++) {
+      const fila = [];
+      for (let c = R.s.c; c <= R.e.c; c++) {
+        const cel = ws[XLSX.utils.encode_cell({ r, c })];
+        let t = "";
+        if (cel && cel.v !== undefined && cel.v !== null) {
+          if (cel.t === "n") { const m = /\.(0+)/.exec(cel.z || ""); t = m && !String(cel.z).includes("%") ? cel.v.toFixed(m[1].length) : String(+cel.v.toPrecision(12)); }
+          else t = String(cel.w ?? cel.v).trim();
+        }
+        fila.push(t);
+      }
+      if (fila.some(c => c !== "")) filas.push(fila);
+    }
+    return filas;
   }
 
-  function cargarCSV(nombre, txt) {
-    const { sep, filas } = parsearCSV(txt);
-    if (!filas.length) { $("estadoDatos").className = "estado error"; $("estadoDatos").textContent = `El archivo ${nombre} está vacío.`; return; }
-    const ncol = Math.max(...filas.map(f => f.length));
-    // Hay encabezado si la primera fila tiene algún texto donde la segunda tiene número
-    const conCab = filas.length > 1 && filas[0].some((c, j) => Number.isNaN(numeroCSV(c, sep)) && !Number.isNaN(numeroCSV(filas[1][j] || "", sep)))
-      || (filas.length > 1 && filas[0].every(c => Number.isNaN(numeroCSV(c, sep))) && ncol > 1);
-    const cab = Array.from({ length: ncol }, (_, j) => (conCab && filas[0][j]) || `Columna ${j + 1}`);
-    const cuerpo = conCab ? filas.slice(1) : filas;
-    const cols = cab.map((nom, j) => {
-      const celdas = cuerpo.map(f => f[j] || "").filter(c => c !== "");
-      const nums = celdas.map(c => numeroCSV(c, sep));
-      return { nom, celdas, nums, numerica: celdas.length > 0 && nums.filter(Number.isFinite).length >= celdas.length * 0.9 };
+  function cargarScript(src) {
+    return new Promise((ok, mal) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = () => mal(new Error("No se pudo abrir el lector de Excel."));
+      document.head.appendChild(s);
     });
-    CSV = { nombre, sep, cols };
-    const sel = $("csvColumna");
-    sel.innerHTML = cols.map((c, j) => `<option value="${j}">${esc(c.nom)} (${c.numerica ? "numérica" : "texto"}, ${c.celdas.length})</option>`).join("");
-    const cualitativa = temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa";
-    const pref = cols.findIndex(c => cualitativa ? !c.numerica : c.numerica);
-    sel.value = String(pref >= 0 ? pref : 0);
-    $("csvNombre").textContent = nombre;
+  }
+
+  // Devuelve { nombre, sep, hojas: [{ nombre, filas: [[texto]] }] }
+  async function leerArchivo(f) {
+    const buf = await f.arrayBuffer();
+    if (/\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) {
+      if (!window.XLSX) await cargarScript("vendor/sheetjs/xlsx.full.min.js");
+      const wb = XLSX.read(buf, { cellNF: true });
+      const hojas = wb.SheetNames.map(nombre => ({ nombre, filas: filasHoja(wb.Sheets[nombre]) })).filter(h => h.filas.length);
+      return { nombre: f.name, sep: "excel", hojas };
+    }
+    const { sep, filas } = parsearCSV(decodificar(buf));
+    return { nombre: f.name, sep, hojas: filas.length ? [{ nombre: "", filas }] : [] };
+  }
+
+  // Un solo selector de archivos para toda la página
+  let alElegirArchivo = null;
+  function pedirArchivo(estado, cb) {
+    alElegirArchivo = { estado, cb };
+    $("archivoGeneral").click();
+  }
+  $("archivoGeneral").addEventListener("change", async e => {
+    const f = e.target.files[0], pedido = alElegirArchivo;
+    e.target.value = "";
+    if (!f || !pedido) return;
+    const est = $(pedido.estado);
+    try {
+      const libro = await leerArchivo(f);
+      if (!libro.hojas.length) throw new Error(`El archivo ${f.name} está vacío.`);
+      est.className = "estado"; est.textContent = "";
+      pedido.cb(libro);
+    } catch (err) {
+      est.className = "estado error";
+      est.textContent = /Excel|vacío/.test(err.message) ? err.message : `No se pudo leer ${f.name}. Guárdalo como .xlsx o .csv e inténtalo de nuevo.`;
+    }
+  });
+
+  // "8,30" → "8.30", "1.234,5" → "1234.5"; null si no es número
+  function textoNum(t, sep) {
+    t = String(t).replace(/\s/g, "").replace(/%$/, "");
+    if (!t) return null;
+    if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+    else if (sep !== "," && /^-?\d*,\d+$/.test(t)) t = t.replace(",", ".");
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? t : null;
+  }
+  const numeroCSV = (t, sep) => { const s = textoNum(t, sep); return s === null ? NaN : Number(s); };
+
+  // Columnas de una hoja, detectando si la primera fila es encabezado
+  function columnas(filas, sep) {
+    const ncol = Math.max(...filas.map(f => f.length));
+    const esNum = c => textoNum(c, sep) !== null;
+    const conCab = filas.length > 1 && (filas[0].some((c, j) => c !== "" && !esNum(c) && esNum(filas[1][j] || ""))
+      || (ncol > 1 && filas[0].every(c => !esNum(c))));
+    const cuerpo = conCab ? filas.slice(1) : filas;
+    return Array.from({ length: ncol }, (_, j) => {
+      const celdas = cuerpo.map(f => f[j] || "").filter(c => c !== "" && !/^total/i.test(c));
+      const txts = celdas.map(c => textoNum(c, sep));
+      const buenos = txts.filter(t => t !== null);
+      return { nom: (conCab && filas[0][j]) || `Columna ${j + 1}`, celdas, txts: buenos, numerica: celdas.length > 0 && buenos.length >= celdas.length * 0.9 };
+    });
+  }
+
+  // Primera hoja de la que se obtiene algo útil (los libros a veces traen una portada)
+  function primeraHojaUtil(libro, extraer) {
+    for (const h of libro.hojas) { const r = extraer(h.filas); if (r) return r; }
+    return null;
+  }
+
+  /* ----- Caja "Tus datos" ----- */
+  function cargarEnDatos(libro) {
+    CSV = { nombre: libro.nombre, sep: libro.sep, hojas: libro.hojas };
+    $("csvNombre").textContent = libro.nombre;
+    $("csvHoja").innerHTML = libro.hojas.map((h, i) => `<option value="${i}">${esc(h.nombre)}</option>`).join("");
+    $("csvHojaLabel").hidden = libro.hojas.length < 2;
     $("csvFila").hidden = false;
+    const util = libro.hojas.findIndex(h => columnas(h.filas, libro.sep).some(c => c.numerica));
+    $("csvHoja").value = String(Math.max(util, 0));
+    elegirHojaCSV();
+  }
+
+  function elegirHojaCSV() {
+    if (!CSV) return;
+    CSV.cols = columnas(CSV.hojas[Number($("csvHoja").value) || 0].filas, CSV.sep);
+    const sel = $("csvColumna");
+    sel.innerHTML = CSV.cols.map((c, j) => `<option value="${j}">${esc(c.nom)} (${c.numerica ? "numérica" : "texto"}, ${c.celdas.length})</option>`).join("");
+    const cualitativa = temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa";
+    const pref = CSV.cols.findIndex(c => cualitativa ? !c.numerica : c.numerica);
+    sel.value = String(pref >= 0 ? pref : 0);
     usarColumnaCSV();
   }
 
@@ -756,28 +938,89 @@
     if (c.numerica) {
       $("comaDecimal").checked = false;
       if (temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa") $("oTecnica").value = "sturges";
-      $("datos").value = c.nums.filter(Number.isFinite).join("\n");
+      $("datos").value = c.txts.join("\n");
     } else {
       $("datos").value = c.celdas.join("\n");
       if (temaActual === "u1-organizacion" && $("oTecnica").value !== "cualitativa") $("oTecnica").value = "cualitativa";
     }
     actualizarDatos();
-    const descartes = c.numerica ? c.celdas.length - c.nums.filter(Number.isFinite).length : 0;
+    const descartes = c.numerica ? c.celdas.length - c.txts.length : 0;
     if (descartes) { const est = $("estadoDatos"); est.className = "estado error"; est.textContent += ` Se ignoraron ${descartes} celdas no numéricas de la columna.`; }
   }
 
-  $("btnCsv").addEventListener("click", () => $("archivoCsv").click());
-  $("archivoCsv").addEventListener("change", async e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    cargarCSV(f.name, decodificar(await f.arrayBuffer()));
-    e.target.value = "";
-  });
+  $("btnCsv").addEventListener("click", () => pedirArchivo("estadoDatos", cargarEnDatos));
+  $("csvHoja").addEventListener("change", elegirHojaCSV);
   $("csvColumna").addEventListener("change", usarColumnaCSV);
+
+  /* ----- Tabla de datos clasificados: Li, Ls, fi (o "[Li; Ls)" y fi) ----- */
+  function numerosFila(f, sep) {
+    const nums = [];
+    for (const c of f) {
+      const m = String(c).trim().match(/^[\[(]?\s*(-?[\d.,]+)\s*(?:;|–|—|-|\s)\s*(-?[\d.,]+)\s*[\])]?$/);
+      const a = m && textoNum(m[1], ";"), b = m && textoNum(m[2], ";");
+      if (a !== null && b !== null && m) nums.push(a, b);
+      else { const t = textoNum(c, sep); if (t !== null) nums.push(t); }
+    }
+    return nums;
+  }
+  $("pArchivo").addEventListener("click", () => pedirArchivo("pTablaEstado", libro => {
+    const lineas = primeraHojaUtil(libro, filas => {
+      const l = [];
+      for (const f of filas) {
+        if (/^total/i.test(String(f[0]).trim())) continue;
+        const n = numerosFila(f, libro.sep);
+        if (n.length >= 3 && Number(n[1]) > Number(n[0]) && Number(n[2]) >= 0) l.push(`${n[0]} ${n[1]} ${n[2]}`);
+      }
+      return l.length ? l : null;
+    }) || [];
+    const est = $("pTablaEstado");
+    if (!lineas.length) { est.className = "estado error"; est.textContent = `No encontré filas con límite inferior, límite superior y frecuencia en ${libro.nombre}.`; return; }
+    $("pTabla").value = lineas.join("\n");
+    renderPosicion();
+    est.className = "estado"; est.textContent = `${lineas.length} intervalos leídos de ${libro.nombre}.`;
+  }));
+
+  /* ----- Media ponderada: valores y pesos ----- */
+  $("pPondArchivo").addEventListener("click", () => pedirArchivo("pPondEstado", libro => {
+    const nums = primeraHojaUtil(libro, filas => { const c = columnas(filas, libro.sep).filter(c => c.numerica); return c.length >= 2 ? c : null; }) || [];
+    if (nums.length < 2) { const est = $("pPondEstado"); est.className = "estado error"; est.textContent = `${libro.nombre} necesita dos columnas con números: valores y pesos.`; return; }
+    $("pPondV").value = nums[0].txts.join(", ");
+    $("pPondW").value = nums[1].txts.join(", ");
+    renderPonderada();
+  }));
+
+  /* ----- Chi-cuadrado: tabla de contingencia ----- */
+  $("xArchivo").addEventListener("click", () => pedirArchivo("xEstado", libro => {
+    let filas = (primeraHojaUtil(libro, fs => fs.length >= 3 && fs.slice(1).some(f => f.slice(1).some(c => textoNum(c, libro.sep) !== null)) ? fs : null) || libro.hojas[0].filas)
+      .filter(f => !/^total/i.test(String(f[0]).trim()));
+    const totalCol = filas[0].findIndex(c => /^total/i.test(String(c).trim()));
+    if (totalCol > 0) filas = filas.map(f => f.filter((_, j) => j !== totalCol));
+    filas = filas.map(f => { while (f.length && f[f.length - 1] === "") f.pop(); return f; });
+    $("xTabla").value = filas.map((f, i) => f.map((c, j) => i > 0 && j > 0 ? (textoNum(c, libro.sep) ?? c) : String(c).replace(/,/g, " ")).join(", ")).join("\n");
+    renderChi();
+    $("xEstado").className = "estado"; $("xEstado").textContent = `Tabla leída de ${libro.nombre}.`;
+  }));
+
+  /* ----- Sesgo y ECM: nombre, E(θ̂), V(θ̂) ----- */
+  $("sArchivo").addEventListener("click", () => pedirArchivo("sEstado", libro => {
+    const lineas = primeraHojaUtil(libro, filas => {
+      const l = [];
+      for (const f of filas) {
+        const nums = f.map(c => textoNum(c, libro.sep)).filter(t => t !== null);
+        const nombre = f.find(c => c !== "" && textoNum(c, libro.sep) === null) || `Estimador ${l.length + 1}`;
+        if (nums.length >= 2) l.push(`${nombre.replace(/[;,]/g, " ")}; ${nums[0]}; ${nums[1]}`);
+      }
+      return l.length ? l : null;
+    }) || [];
+    if (!lineas.length) { const est = $("sEstado"); est.className = "estado error"; est.textContent = `No encontré filas con nombre, valor esperado y varianza en ${libro.nombre}.`; return; }
+    $("sEst").value = lineas.join("\n");
+    renderSesgo();
+  }));
 
   // Inicio
   $("datos").value = EJEMPLOS_DATOS["u1-dispersion"][0][1];
   renderConceptos();
   renderPonderada();
+  renderSesgo();
   irA(location.hash.slice(1) || "u1-conceptos");
 })();

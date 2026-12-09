@@ -124,8 +124,9 @@ const E = (() => {
   }
 
   // Técnicas arbitraria, Sturges y máximo entero (seis pasos)
-  function agrupar(x, tecnica, kArb) {
-    const n = x.length, dec = decimales(x), c = 10 ** -dec;
+  // decTexto: decimales con que se escribieron los datos (8,30 → 2), por si el número los pierde
+  function agrupar(x, tecnica, kArb, decTexto = 0) {
+    const n = x.length, dec = Math.max(decimales(x), decTexto), c = 10 ** -dec;
     const ord = [...x].sort((a, b) => a - b), d = ord[0], D = ord[n - 1];
     const la = redondear(D - d + c, dec);
     let kCruda, k, formulaK;
