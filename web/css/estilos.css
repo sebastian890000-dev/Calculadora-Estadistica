@@ -70,6 +70,8 @@ textarea{
 .fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .espacio{flex:1}
 .ejemplos{display:flex;gap:6px;flex-wrap:wrap}
+.csv-fila{margin-top:6px}
+.csv-col{display:flex;gap:6px;align-items:center;font-size:.92rem}
 .ayuda{font-size:.88rem;color:var(--suave);margin:0}
 .estado{margin:8px 0 0;font-size:.9rem}
 .estado:empty{display:none}

@@ -96,6 +96,7 @@
       const b = document.createElement("button");
       b.type = "button"; b.className = "chip"; b.textContent = nombre;
       b.addEventListener("click", () => {
+        CSV = null; $("csvFila").hidden = true;
         $("comaDecimal").checked = false;
         $("datos").value = valores;
         if (temaActual === "u1-organizacion") {
@@ -678,7 +679,101 @@
   /* ================= Datos: eventos ================= */
   $("datos").addEventListener("input", actualizarDatos);
   $("comaDecimal").addEventListener("change", actualizarDatos);
-  $("btnLimpiar").addEventListener("click", () => { $("datos").value = ""; $("datos").focus(); actualizarDatos(); });
+  $("btnLimpiar").addEventListener("click", () => { CSV = null; $("csvFila").hidden = true; $("datos").value = ""; $("datos").focus(); actualizarDatos(); });
+
+  /* ================= Cargar CSV ================= */
+  let CSV = null; // { nombre, cab: [...], filas: [[...]] }
+
+  function decodificar(buf) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder("windows-1252").decode(buf); } // CSV guardado por Excel en español
+  }
+
+  function parsearCSV(txt) {
+    txt = txt.replace(/^﻿/, "");
+    const primera = txt.split(/\r?\n/).find(l => l.trim()) || "";
+    const cuenta = c => primera.split(c).length - 1;
+    const sep = ["\t", ";", ","].reduce((a, c) => cuenta(c) > cuenta(a) ? c : a, ",");
+    const filas = [];
+    let fila = [], celda = "", comillas = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (comillas) {
+        if (ch === '"' && txt[i + 1] === '"') { celda += '"'; i++; }
+        else if (ch === '"') comillas = false;
+        else celda += ch;
+      } else if (ch === '"') comillas = true;
+      else if (ch === sep) { fila.push(celda.trim()); celda = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && txt[i + 1] === "\n") i++;
+        fila.push(celda.trim()); celda = "";
+        if (fila.some(c => c !== "")) filas.push(fila);
+        fila = [];
+      } else celda += ch;
+    }
+    fila.push(celda.trim());
+    if (fila.some(c => c !== "")) filas.push(fila);
+    return { sep, filas };
+  }
+
+  // Convierte "3,5" o "1.234,5" a número; si no es número devuelve NaN
+  function numeroCSV(t, sep) {
+    t = t.replace(/\s/g, "");
+    if (!t) return NaN;
+    if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+    else if (sep !== "," && /^-?\d*,\d+$/.test(t)) t = t.replace(",", ".");
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
+  }
+
+  function cargarCSV(nombre, txt) {
+    const { sep, filas } = parsearCSV(txt);
+    if (!filas.length) { $("estadoDatos").className = "estado error"; $("estadoDatos").textContent = `El archivo ${nombre} está vacío.`; return; }
+    const ncol = Math.max(...filas.map(f => f.length));
+    // Hay encabezado si la primera fila tiene algún texto donde la segunda tiene número
+    const conCab = filas.length > 1 && filas[0].some((c, j) => Number.isNaN(numeroCSV(c, sep)) && !Number.isNaN(numeroCSV(filas[1][j] || "", sep)))
+      || (filas.length > 1 && filas[0].every(c => Number.isNaN(numeroCSV(c, sep))) && ncol > 1);
+    const cab = Array.from({ length: ncol }, (_, j) => (conCab && filas[0][j]) || `Columna ${j + 1}`);
+    const cuerpo = conCab ? filas.slice(1) : filas;
+    const cols = cab.map((nom, j) => {
+      const celdas = cuerpo.map(f => f[j] || "").filter(c => c !== "");
+      const nums = celdas.map(c => numeroCSV(c, sep));
+      return { nom, celdas, nums, numerica: celdas.length > 0 && nums.filter(Number.isFinite).length >= celdas.length * 0.9 };
+    });
+    CSV = { nombre, sep, cols };
+    const sel = $("csvColumna");
+    sel.innerHTML = cols.map((c, j) => `<option value="${j}">${esc(c.nom)} (${c.numerica ? "numérica" : "texto"}, ${c.celdas.length})</option>`).join("");
+    const cualitativa = temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa";
+    const pref = cols.findIndex(c => cualitativa ? !c.numerica : c.numerica);
+    sel.value = String(pref >= 0 ? pref : 0);
+    $("csvNombre").textContent = nombre;
+    $("csvFila").hidden = false;
+    usarColumnaCSV();
+  }
+
+  function usarColumnaCSV() {
+    if (!CSV) return;
+    const c = CSV.cols[Number($("csvColumna").value)];
+    if (c.numerica) {
+      $("comaDecimal").checked = false;
+      if (temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa") $("oTecnica").value = "sturges";
+      $("datos").value = c.nums.filter(Number.isFinite).join("\n");
+    } else {
+      $("datos").value = c.celdas.join("\n");
+      if (temaActual === "u1-organizacion" && $("oTecnica").value !== "cualitativa") $("oTecnica").value = "cualitativa";
+    }
+    actualizarDatos();
+    const descartes = c.numerica ? c.celdas.length - c.nums.filter(Number.isFinite).length : 0;
+    if (descartes) { const est = $("estadoDatos"); est.className = "estado error"; est.textContent += ` Se ignoraron ${descartes} celdas no numéricas de la columna.`; }
+  }
+
+  $("btnCsv").addEventListener("click", () => $("archivoCsv").click());
+  $("archivoCsv").addEventListener("change", async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    cargarCSV(f.name, decodificar(await f.arrayBuffer()));
+    e.target.value = "";
+  });
+  $("csvColumna").addEventListener("change", usarColumnaCSV);
 
   // Inicio
   $("datos").value = EJEMPLOS_DATOS["u1-dispersion"][0][1];

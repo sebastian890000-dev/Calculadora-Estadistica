@@ -7,7 +7,7 @@
 <!-- Todo se carga desde la carpeta vendor/: funciona sin internet -->
 <link rel="stylesheet" href="vendor/fuentes/fuentes.css">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
-<link rel="stylesheet" href="css/estilos.css">
+<link rel="stylesheet" href="css/estilos.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -50,7 +50,13 @@
           <span class="ayuda">Separa con comas, espacios, punto y coma o saltos de línea.</span>
           <span class="espacio"></span>
           <span class="ejemplos" id="ejemplosDatos"></span>
+          <button type="button" class="sec" id="btnCsv">Cargar CSV</button>
+          <input type="file" id="archivoCsv" accept=".csv,.txt,text/csv,text/plain" hidden>
           <button type="button" class="sec" id="btnLimpiar">Borrar</button>
+        </div>
+        <div class="fila csv-fila" id="csvFila" hidden>
+          <span class="ayuda">Archivo: <strong id="csvNombre"></strong></span>
+          <label class="csv-col">Columna <select id="csvColumna"></select></label>
         </div>
         <p class="estado" id="estadoDatos" role="status"></p>
       </section>
@@ -318,7 +324,7 @@
   </div>
 </div>
 <script src="vendor/katex/katex.min.js"></script>
-<script src="js/estadistica.js"></script>
-<script src="js/app.js"></script>
+<script src="js/estadistica.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
