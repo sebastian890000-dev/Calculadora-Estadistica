@@ -232,6 +232,56 @@
   }
   ["cA", "cB", "cNomA", "cNomB", "cIni", "cFin", "cExacto", "cAprox", "cOcu", "cPob", "cPot"].forEach(id => $(id).addEventListener("input", renderConceptos));
 
+  /* ---------- Tablas "Cómo se calcula": la operación de cada celda ---------- */
+  // Fórmula en tamaño de texto (sin \displaystyle) para que quepa en una celda
+  function txs(latex) {
+    if (window.katex) { try { return katex.renderToString(latex, { throwOnError: false }); } catch (e) { /* texto plano */ } }
+    return `<span class="formula">${esc(texPlano(latex))}</span>`;
+  }
+  const bloqueCalculos = (titulo, cuerpo) => `<details class="calculos" open><summary>${titulo}</summary>${cuerpo}</details>`;
+
+  // filas: { li, ls, xi, f, F } o { xi, f, F }; datos: valores ordenados (opcional) para mostrar el conteo
+  function tablaCalculos(filas, { n, dec = 0, conIntervalo, datos, conXF }) {
+    const d = Math.max(dec, 0);
+    const enc = [
+      conIntervalo ? "<th>Intervalo Iᵢ</th>" : "<th>xᵢ</th>",
+      conIntervalo ? `<th>${txs("x_i=\\frac{L_i+L_s}{2}")}</th>` : "",
+      datos ? `<th class="izq">Datos que caen en el intervalo</th>` : "",
+      `<th>${txs(datos || !conIntervalo ? "f_i" : "f_i")}</th>`,
+      `<th>${txs("h_i=\\frac{f_i}{n}")}</th>`, `<th>${txs("p_i=h_i\\cdot 100")}</th>`,
+      `<th>${txs("F_i=F_{i-1}+f_i")}</th>`, `<th>${txs("H_i=\\frac{F_i}{n}")}</th>`, `<th>${txs("P_i=H_i\\cdot 100")}</th>`,
+      conXF ? `<th>${txs("x_i\\cdot f_i")}</th>` : ""
+    ].join("");
+    const cuerpo = filas.map((r, i) => {
+      const h = r.f / n, H = r.F / n, Fant = r.F - r.f;
+      const enI = datos ? datos.filter(v => v >= r.li - 1e-12 && v < r.ls - 1e-12) : null;
+      return `<tr>
+        ${conIntervalo ? `<td>[${fmtF(r.li, d)} ; ${fmtF(r.ls, d)})</td><td>${txs(`\\frac{${NF(r.li, d)}+${NF(r.ls, d)}}{2}=${N(r.xi)}`)}</td>` : `<td>${fmtF(r.xi, d)}</td>`}
+        ${datos ? `<td class="datos-int">${enI.length ? enI.map(v => fmtF(v, d)).join("; ") : "ninguno"}</td>` : ""}
+        <td>${datos ? `<strong>${r.f}</strong>` : r.f}</td>
+        <td>${txs(`\\frac{${r.f}}{${n}}=${N(h)}`)}</td>
+        <td>${txs(`${N(h)}\\cdot 100=${N(h * 100, 2)}`)}</td>
+        <td>${txs(i === 0 ? `F_1=f_1=${r.F}` : `${Fant}+${r.f}=${r.F}`)}</td>
+        <td>${txs(`\\frac{${r.F}}{${n}}=${N(H)}`)}</td>
+        <td>${txs(`${N(H)}\\cdot 100=${N(H * 100, 2)}`)}</td>
+        ${conXF ? `<td>${txs(`${N(r.xi)}\\cdot ${r.f}=${N(r.xi * r.f)}`)}</td>` : ""}
+      </tr>`;
+    }).join("");
+    const sumaH = filas.map(r => N(r.f / n)).join("+");
+    return bloqueCalculos("Cómo se calcula cada columna", `
+      <p class="ayuda">n = ${n}. ${conIntervalo ? "La marca de clase es el punto medio del intervalo. " : ""}${datos ? "fᵢ cuenta los datos que cumplen Lᵢ ≤ x < Lₛ (el límite superior no se incluye). " : ""}Fᵢ suma las frecuencias hasta esa fila; la última Fᵢ debe ser n.</p>
+      <div class="tabla-scroll"><table class="calc"><thead><tr>${enc}</tr></thead><tbody>${cuerpo}</tbody></table></div>
+      <p class="nota">Comprobación: ${txs(`\\sum f_i=${filas.map(r => r.f).join("+")}=${n}`)}${filas.length <= 10 ? ` y ${txs(`\\sum h_i=${sumaH}\\approx 1`)}` : ""}.</p>`);
+  }
+
+  function tablaCalculosCualitativa(cats, n) {
+    const cuerpo = cats.map(([c, f]) => `<tr><td>${esc(c)}</td><td>${f}</td><td>${txs(`\\frac{${f}}{${n}}=${N(f / n)}`)}</td><td>${txs(`${N(f / n)}\\cdot 100=${N(f / n * 100, 2)}`)}</td></tr>`).join("");
+    return bloqueCalculos("Cómo se calcula cada columna", `
+      <p class="ayuda">fᵢ es cuántas veces aparece cada categoría; n = ${n} es el total de respuestas.</p>
+      <div class="tabla-scroll"><table class="calc"><thead><tr><th>Categoría</th><th>${txs("f_i")}</th><th>${txs("h_i=\\frac{f_i}{n}")}</th><th>${txs("p_i=h_i\\cdot 100")}</th></tr></thead><tbody>${cuerpo}</tbody></table></div>
+      <p class="nota">Comprobación: ${txs(`\\sum f_i=${cats.map(c => c[1]).join("+")}=${n}`)}.</p>`);
+  }
+
   /* ================= U1 · Organización ================= */
   function tablaCuantitativa(filas, dec, conIntervalo) {
     const d = Math.max(dec, 0);
@@ -261,6 +311,7 @@
         <div class="tabla-scroll"><table><thead><tr><th>Categoría</th><th>fᵢ</th><th>hᵢ = fᵢ/n</th><th>pᵢ %</th></tr></thead><tbody>
         ${cats.map(([c, f]) => `<tr><td>${esc(c)}</td><td>${f}</td><td>${fmt(f / n)}</td><td>${fmt(f / n * 100, 2)}</td></tr>`).join("")}
         <tr class="total"><td>Total</td><td>${n}</td><td>1</td><td>100</td></tr></tbody></table></div>
+        ${tablaCalculosCualitativa(cats, n)}
         ${columnasSVG(cats.map(c => c[0]), cats.map(c => c[1]), "Diagrama de columnas simple (frecuencias absolutas)")}`;
       return;
     }
@@ -271,6 +322,7 @@
       out.innerHTML = `<h3>Técnica de simple inspección: ${filas.length} valores distintos</h3>
         ${filas.length >= 10 ? `<p class="estado error">Hay ${filas.length} valores distintos. Esta técnica es para menos de 10; usa Sturges o máximo entero.</p>` : ""}
         ${tablaCuantitativa(filas, dec, false)}
+        ${tablaCalculos(filas, { n, dec, conIntervalo: false })}
         ${columnasSVG(filas.map(r => fmtF(r.xi, dec)), filas.map(r => r.f), "Diagrama de bastones", true)}`;
       return;
     }
@@ -294,6 +346,7 @@
         <li><strong>Configuración de la tabla:</strong></li>
       </ol>
       ${tablaCuantitativa(A.filas, d, true)}
+      ${tablaCalculos(A.filas, { n, dec: d, conIntervalo: true, datos: [...VALORES].sort((a, b) => a - b) })}
       ${histogramaSVG(A.filas, d)}`;
   }
   $("oTecnica").addEventListener("change", actualizarDatos);
@@ -372,6 +425,7 @@
         <div class="tabla-scroll"><table><thead><tr><th>Iᵢ</th><th>xᵢ</th><th>fᵢ</th><th>hᵢ</th><th>pᵢ %</th><th>Fᵢ</th><th>Hᵢ</th><th>Pᵢ %</th><th>xᵢ·fᵢ</th></tr></thead><tbody>
         ${T.filas.map((r, i) => `<tr class="${i === M.mediana.i || i === M.moda.i ? "marcada" : ""}"><td>[${fmtF(r.li, T.dec)} ; ${fmtF(r.ls, T.dec)})</td><td>${fmt(r.xi)}</td><td>${r.f}</td><td>${fmt(r.h)}</td><td>${fmt(r.h * 100, 2)}</td><td>${r.F}</td><td>${fmt(r.F / n)}</td><td>${fmt(r.F / n * 100, 2)}</td><td>${fmt(r.xi * r.f)}</td></tr>`).join("")}
         <tr class="total"><td>Total</td><td></td><td>${n}</td><td>1</td><td>100</td><td></td><td></td><td></td><td>${fmt(M.sxf)}</td></tr></tbody></table></div>
+        ${tablaCalculos(T.filas, { n, dec: T.dec, conIntervalo: true, conXF: true })}
         <p class="nota">Filas resaltadas: clase mediana (${M.mediana.i + 1}) y clase modal (${M.moda.i + 1}).</p>
         <div class="medidas" style="margin-top:14px">
           <div class="medida"><h4>Media aritmética x̄</h4><p class="v"><mark>${fmt(M.media)}</mark></p>${txb(`\\bar{x}=\\frac{\\sum x_i f_i}{n}=\\frac{${N(M.sxf)}}{${n}}`)}</div>
@@ -454,8 +508,9 @@
       </div>
       ${cajaSVG(D)}
       <h4>Tabla de desviaciones (x̄ = ${fmt(D.media)})</h4>
-      <div class="tabla-scroll"><table><thead><tr><th>xᵢ</th><th>xᵢ − x̄</th><th>(xᵢ − x̄)²</th><th>|xᵢ − x̄|</th></tr></thead><tbody>
-      ${filasDev.map(r => `<tr><td>${fmt(r[0])}</td><td>${fmt(r[1])}</td><td>${fmt(r[2])}</td><td>${fmt(r[3])}</td></tr>`).join("")}
+      <p class="ayuda">Cada fila muestra la operación: se resta la media, se eleva al cuadrado y se toma el valor absoluto. Las sumas de la última fila son las que entran en la varianza y la desviación media.</p>
+      <div class="tabla-scroll"><table class="calc"><thead><tr><th>${txs("x_i")}</th><th>${txs("x_i-\\bar{x}")}</th><th>${txs("(x_i-\\bar{x})^2")}</th><th>${txs("|x_i-\\bar{x}|")}</th></tr></thead><tbody>
+      ${filasDev.map(r => `<tr><td>${fmt(r[0])}</td><td>${txs(`${N(r[0])}-${P(D.media)}=${N(r[1])}`)}</td><td>${txs(`${P(r[1])}^2=${N(r[2])}`)}</td><td>${txs(`|${N(r[1])}|=${N(r[3])}`)}</td></tr>`).join("")}
       <tr class="total"><td>Σ = ${fmt(D.suma)}</td><td>${fmt(0)}</td><td>${fmt(D.sc)}</td><td>${fmt(D.sabs)}</td></tr></tbody></table></div>
       <p class="nota">Cuartiles con la posición k(n+1)/4 e interpolación lineal, como en el Tema 1, parte 3.</p>`;
     renderLimite();
@@ -763,6 +818,17 @@
     out.innerHTML = `
       ${tabla("Frecuencias observadas (O)", obs, 0)}
       ${tabla("Frecuencias esperadas E = (total fila · total columna) / N", R.esp, 3)}
+      ${bloqueCalculos("Cómo se calcula cada celda", `
+        <h4>Frecuencia esperada</h4>
+        <p class="ayuda">${txs("E=\\frac{\\text{total de la fila}\\cdot\\text{total de la columna}}{N}")}</p>
+        <div class="tabla-scroll"><table class="calc"><thead><tr>${encab.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
+        ${R.esp.map((f, i) => `<tr><td>${esc(nombres[i])}</td>${f.map((e, j) => `<td>${txs(`\\frac{${R.fr[i]}\\cdot ${R.fc[j]}}{${R.N}}=${N(e, 3)}`)}</td>`).join("")}</tr>`).join("")}
+        </tbody></table></div>
+        <h4>Aporte de cada celda al χ²</h4>
+        <p class="ayuda">${txs("\\frac{(O-E)^2}{E}")}; la suma de todos los aportes es el estadístico χ².</p>
+        <div class="tabla-scroll"><table class="calc"><thead><tr>${encab.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
+        ${R.aport.map((f, i) => `<tr><td>${esc(nombres[i])}</td>${f.map((v, j) => `<td>${txs(`\\frac{(${obs[i][j]}-${N(R.esp[i][j], 3)})^2}{${N(R.esp[i][j], 3)}}=${N(v, 3)}`)}</td>`).join("")}</tr>`).join("")}
+        </tbody></table></div>`)}
       <ol class="pasos" style="margin-top:14px">
         <li><strong>Hipótesis:</strong> H₀: «${esc(encab[0] || "variable fila")}» y «${esc(encab.slice(1).join(" / "))}» son independientes. H₁: existe asociación.</li>
         <li><strong>Significación:</strong> α = ${fmt(alfa)}</li>

@@ -27,7 +27,8 @@ h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;color:var(--tinta);margin:
 .cabecera p{margin:0;color:var(--suave)}
 
 .layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:start}
-@media (max-width:880px){.layout{grid-template-columns:1fr}}
+@media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr)}}
+.layout>main{min-width:0}
 
 /* Índice */
 .indice{position:sticky;top:16px;display:flex;flex-direction:column;gap:20px}
@@ -135,7 +136,17 @@ th:first-child,td:first-child{text-align:left}
 tr.total td{font-weight:700;border-top:1.5px solid var(--tinta)}
 tr.marcada td{background:#FBF3C4}
 table.centrada td,table.centrada th{text-align:center}
-.tabla-scroll{overflow-x:auto}
+.tabla-scroll{overflow-x:auto;position:relative}
+details.calculos{margin-top:14px;border:1.5px dashed var(--tinta);border-radius:6px;padding:10px 14px;background:var(--papel)}
+details.calculos summary{cursor:pointer;font:800 1rem "Bricolage Grotesque",sans-serif;color:var(--tinta)}
+details.calculos[open] summary{margin-bottom:8px}
+details.calculos h4{margin:14px 0 4px}
+table.calc{background:var(--hoja)}
+table.calc td,table.calc th{padding:7px 10px;vertical-align:middle}
+table.calc .katex{font-size:1em}
+table.calc th .katex{font-size:1.02em}
+table.calc th.izq{text-align:left}
+table.calc td.datos-int{white-space:normal;text-align:left;min-width:180px;max-width:320px;font-size:.84rem;color:var(--suave);line-height:1.35}
 
 .grafico{margin-top:16px}
 .grafico svg{width:100%;height:auto;display:block}
