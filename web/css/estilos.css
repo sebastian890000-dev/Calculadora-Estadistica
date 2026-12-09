@@ -8,7 +8,28 @@
   --rojo:#B8352A;
   --verde:#2E7D5B;
   --hoja:#FFFFFF;
+  --marca:#F2D649;      /* fondo del resaltado de resultados */
+  --fila-marcada:#FBF3C4;
+  --boton-hover:#2B4C78;
+  --sombra:#1F3A5F;
+  color-scheme:light;
 }
+/* Modo oscuro: elegido con el botón o, si no se eligió, según el sistema */
+:root[data-tema="oscuro"]{
+  --papel:#121820; --cuadro:#222D3A; --tinta:#9CC0F0; --grafito:#DDE4EC; --suave:#9AA8B6;
+  --resaltador:#E6C84A; --rojo:#F08A7E; --verde:#6CCB9B; --hoja:#19222E;
+  --marca:#6E5E14; --fila-marcada:#3A3415; --boton-hover:#B9D3F5; --sombra:#06090D;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-tema="claro"]){
+    --papel:#121820; --cuadro:#222D3A; --tinta:#9CC0F0; --grafito:#DDE4EC; --suave:#9AA8B6;
+    --resaltador:#E6C84A; --rojo:#F08A7E; --verde:#6CCB9B; --hoja:#19222E;
+    --marca:#6E5E14; --fila-marcada:#3A3415; --boton-hover:#B9D3F5; --sombra:#06090D;
+    color-scheme:dark;
+  }
+}
+.cambiando-tema *,.cambiando-tema *::before{transition:background-color .35s,color .35s,border-color .35s,box-shadow .35s!important}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -24,7 +45,11 @@ h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;color:var(--tinta);margin:
 .wrap{max-width:1240px;margin:0 auto;padding:28px 16px 64px}
 .cabecera{display:flex;align-items:baseline;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;margin-bottom:24px}
 .cabecera h1{font-size:clamp(1.9rem,4.5vw,3rem);font-weight:800;letter-spacing:-.02em;line-height:1}
-.cabecera p{margin:0;color:var(--suave)}
+.cabecera p{margin:4px 0 0;color:var(--suave)}
+.acciones{display:flex;gap:8px;flex-wrap:wrap}
+.pie{max-width:1240px;margin:0 auto;padding:0 16px 32px;font-size:.86rem;color:var(--suave)}
+button.enlace{background:none;border:none;padding:0;color:var(--tinta);text-decoration:underline;font:inherit;cursor:pointer}
+button.enlace:hover{background:none;color:var(--rojo)}
 
 .layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:start}
 @media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr)}}
@@ -53,7 +78,7 @@ h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;color:var(--tinta);margin:
 .tema > h2{font-size:clamp(1.6rem,3.5vw,2.3rem);font-weight:800;letter-spacing:-.01em;line-height:1.1}
 .intro{margin:-12px 0 0;max-width:68ch}
 
-.hoja{background:var(--hoja);border:1.5px solid var(--tinta);border-radius:6px;padding:20px;box-shadow:4px 4px 0 var(--tinta);min-width:0}
+.hoja{background:var(--hoja);border:1.5px solid var(--tinta);border-radius:6px;padding:20px;box-shadow:4px 4px 0 var(--sombra);min-width:0}
 .hoja h3{font-size:1.15rem;margin-bottom:12px}
 .hoja h4{font:700 1rem "Atkinson Hyperlegible",sans-serif;color:var(--tinta);margin:20px 0 8px}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -83,7 +108,7 @@ button{
   font:700 .9rem "Atkinson Hyperlegible",sans-serif;cursor:pointer;
   border:1.5px solid var(--tinta);background:var(--tinta);color:var(--hoja);border-radius:4px;padding:6px 12px;
 }
-button:hover{background:#2B4C78}
+button:hover{background:var(--boton-hover);border-color:var(--boton-hover)}
 button.sec{background:var(--hoja);color:var(--tinta)}
 button.sec:hover{background:var(--papel)}
 button.chip{background:var(--papel);color:var(--tinta);border-color:var(--cuadro);font-weight:400;padding:4px 10px}
@@ -108,7 +133,7 @@ input[type=number],input[type=text],select{
 .resultado:empty{display:none}
 .resultado p{margin:4px 0}
 .grande{font:800 1.4rem/1.25 "Bricolage Grotesque",sans-serif;color:var(--tinta)}
-.grande mark,.v mark{background:linear-gradient(transparent 55%,var(--resaltador) 55%);color:inherit;padding:0 2px}
+.grande mark,.v mark{background:linear-gradient(transparent 55%,var(--marca) 55%) no-repeat;background-size:100% 100%;color:inherit;padding:0 2px}
 .formula{font-family:"Atkinson Hyperlegible",sans-serif;font-style:italic;color:var(--tinta)}
 .pasos{margin:8px 0 0;padding-left:1.4em}
 .pasos li{margin:4px 0}
@@ -134,7 +159,7 @@ th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--cuadro);wh
 th{color:var(--tinta);font-weight:700;border-bottom:1.5px solid var(--tinta)}
 th:first-child,td:first-child{text-align:left}
 tr.total td{font-weight:700;border-top:1.5px solid var(--tinta)}
-tr.marcada td{background:#FBF3C4}
+tr.marcada td{background:var(--fila-marcada)}
 table.centrada td,table.centrada th{text-align:center}
 .tabla-scroll{overflow-x:auto;position:relative}
 details.calculos{margin-top:14px;border:1.5px dashed var(--tinta);border-radius:6px;padding:10px 14px;background:var(--papel)}
@@ -164,3 +189,82 @@ details.repaso dd{margin:0}
 .katex-display>.katex{text-align:left}
 .pasos .katex-display{margin:.2em 0}
 code{font-size:.9em;background:var(--papel);padding:1px 4px;border-radius:3px}
+
+/* Formulario */
+.formulario{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.formulario h3 a{color:inherit;text-decoration:none}
+.formulario h3 a:hover{text-decoration:underline}
+dl.formulas{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;align-items:center}
+dl.formulas dt{font-size:.88rem;color:var(--suave)}
+dl.formulas dd{margin:0;color:var(--tinta);overflow-x:auto;overflow-y:hidden}
+
+/* ---------- Animaciones (solo responden a lo que haces) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  /* Al abrir la página: encabezado, índice y primer tema entran en secuencia */
+  .cabecera,.indice,main{animation:subir .5s cubic-bezier(.2,.7,.2,1) both}
+  .indice{animation-delay:.08s}
+  main{animation-delay:.16s}
+  .sigma{display:inline-block;animation:sigma .7s cubic-bezier(.3,1.4,.5,1) both}
+  /* Al cambiar de tema */
+  .tema.entra{animation:subir .32s cubic-bezier(.2,.7,.2,1) both}
+  /* El resaltador "pinta" el resultado cada vez que cambia */
+  .grande mark,.v mark{animation:resaltar .45s ease-out both}
+  /* Gráficos: las barras crecen y las líneas se dibujan */
+  .grafico .barra{transform-box:fill-box;transform-origin:bottom;animation:crecer .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 35ms)}
+  .grafico .baston{stroke-dasharray:400;stroke-dashoffset:400;animation:dibujar .5s ease-out forwards;animation-delay:calc(var(--i) * 35ms)}
+  .grafico .trazo{stroke-dasharray:1;stroke-dashoffset:1;animation:dibujar .8s ease-in-out .15s forwards}
+  .grafico .rechazo{animation:aparecer .5s ease-out .5s both}
+  /* Recuadros "Cómo se calcula" */
+  details.calculos[open]>:not(summary){animation:aparecer .3s ease-out both}
+  /* Botones: se hunden al presionar */
+  button{transition:transform .08s,background-color .15s,box-shadow .15s}
+  button:active{transform:translate(1px,1px)}
+  .unidad a{transition:background-color .15s,border-color .2s}
+}
+@keyframes subir{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes aparecer{from{opacity:0}to{opacity:1}}
+@keyframes resaltar{from{background-size:0 100%}to{background-size:100% 100%}}
+@keyframes crecer{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes dibujar{to{stroke-dashoffset:0}}
+@keyframes sigma{from{opacity:0;transform:rotate(-90deg) scale(.4)}to{opacity:1;transform:none}}
+
+/* ---------- Celular ---------- */
+@media (max-width:880px){
+  .indice{position:sticky;top:0;z-index:5;background:var(--papel);margin:0 -16px;padding:8px 16px 6px;border-bottom:1.5px solid var(--cuadro)}
+  .unidad h2{font-size:1rem;flex-direction:row;gap:6px;align-items:baseline;margin-bottom:4px}
+  .unidad h2 span{display:none}
+}
+@media (max-width:600px){
+  .wrap{padding:18px 12px 48px}
+  .indice{margin:0 -12px;padding:8px 12px 6px}
+  .hoja{padding:14px;box-shadow:3px 3px 0 var(--sombra)}
+  .cabecera{flex-direction:column;align-items:stretch}
+  .acciones button{flex:1}
+  button{min-height:40px}
+  button.chip{min-height:36px}
+  .form{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .medidas{grid-template-columns:1fr}
+  dl.formulas{grid-template-columns:1fr;gap:2px}
+  dl.formulas dd{margin-bottom:8px}
+  .formulario{grid-template-columns:1fr}
+  .grande{font-size:1.2rem}
+}
+
+/* ---------- Imprimir o guardar PDF: solo el tema actual ---------- */
+@media print{
+  @page{margin:14mm}
+  :root{--papel:#fff;--cuadro:#CCC;--tinta:#1F3A5F;--grafito:#222;--suave:#555;--hoja:#fff;--marca:#F2D649;--fila-marcada:#F6EFC8;--sombra:transparent;color-scheme:light}
+  body{background:#fff;font-size:11pt}
+  .indice,.acciones,.pie,#cajaDatos .fila,#cajaDatos .estado,#csvFila,.selector,.ejemplos,.fila button,button{display:none!important}
+  .layout{display:block}
+  .wrap{padding:0;max-width:none}
+  .cabecera{margin-bottom:10px}
+  .hoja{box-shadow:none;border:1px solid #999;break-inside:avoid-page;padding:12px}
+  .medida,tr,.f,figure{break-inside:avoid}
+  .tabla-scroll{overflow:visible}
+  table.calc td.datos-int{max-width:none}
+  textarea{border:1px solid #bbb;min-height:0;height:auto;background:none;overflow:visible}
+  *{animation:none!important;transition:none!important}
+  details>summary{list-style:none}
+  a{color:inherit;text-decoration:none}
+}

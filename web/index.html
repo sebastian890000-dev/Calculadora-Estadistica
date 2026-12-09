@@ -7,13 +7,20 @@
 <!-- Todo se carga desde la carpeta vendor/: funciona sin internet -->
 <link rel="stylesheet" href="vendor/fuentes/fuentes.css">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
-<link rel="stylesheet" href="css/estilos.css?v=10">
+<link rel="stylesheet" href="css/estilos.css?v=14">
+<script>try{var t=localStorage.getItem("calc-tema");if(t)document.documentElement.dataset.tema=t;}catch(e){}</script>
 </head>
 <body>
 <div class="wrap">
   <header class="cabecera">
-    <h1><span aria-hidden="true">Σ</span> Calculadora Estadística</h1>
-    <p>Funciona gracias a Pardo Chumacero Franz y Claude</p>
+    <div>
+      <h1><span class="sigma" aria-hidden="true">Σ</span> Calculadora Estadística</h1>
+      <p>Funciona gracias a Pardo Chumacero Franz y Claude</p>
+    </div>
+    <div class="acciones">
+      <button type="button" class="sec" id="btnImprimir">Imprimir o guardar PDF</button>
+      <button type="button" class="sec" id="btnTema" aria-pressed="false">Modo oscuro</button>
+    </div>
   </header>
 
   <div class="layout">
@@ -34,6 +41,12 @@
           <li><a href="#u4-intervalos" data-tema="u4-intervalos">Estimación e intervalos de confianza</a></li>
           <li><a href="#u4-hipotesis" data-tema="u4-hipotesis">Pruebas de hipótesis Z y t</a></li>
           <li><a href="#u4-chi" data-tema="u4-chi">Chi-cuadrado de independencia</a></li>
+        </ol>
+      </div>
+      <div class="unidad">
+        <h2>Repaso<span>Todas las fórmulas</span></h2>
+        <ol>
+          <li><a href="#formulario" data-tema="formulario">Formulario por tema</a></li>
         </ol>
       </div>
     </nav>
@@ -107,6 +120,40 @@
           <div class="resultado" id="cRes4" aria-live="polite"></div>
         </section>
 
+        <section class="hoja">
+          <h3>Encontrar la cantidad (cuentas al revés)</h3>
+          <p class="ayuda">Cuando conoces el porcentaje, el índice o la razón y buscas las cantidades.</p>
+          <div class="form">
+            <label>Qué conoces
+              <select id="rCaso">
+                <option value="total">Una parte y su porcentaje → total</option>
+                <option value="parte">El total y un porcentaje → parte</option>
+                <option value="indice">El total y el índice de a respecto a b → a y b</option>
+                <option value="razon">El total y la razón a/b → a y b</option>
+              </select>
+            </label>
+            <label><span id="rL1">Parte</span><input type="number" id="r1" value="8" step="any"></label>
+            <label><span id="rL2">Porcentaje (%)</span><input type="number" id="r2" value="20" step="any"></label>
+          </div>
+          <div class="resultado" id="rRes" aria-live="polite"></div>
+        </section>
+
+        <section class="hoja">
+          <h3>Muestreo estratificado y por conglomerados</h3>
+          <p class="ayuda">Una fila por estrato: <code>nombre, cantidad</code>. Con subestratos (conglomerados): <code>estrato, subestrato, cantidad</code>; si el estrato se repite puedes dejarlo vacío: <code>, Privados, 62</code>.</p>
+          <div class="form">
+            <label>Tamaño de la muestra n<input type="number" id="mN" value="15" min="1" step="1"></label>
+          </div>
+          <textarea id="mTabla" spellcheck="false" rows="5">Farmacias, 12
+Restaurantes, 8
+Colegios, 36
+Librerías, 4</textarea>
+          <div class="fila"><span class="ayuda">Ejemplos de la Lista 1:</span><span class="ejemplos" id="mEjemplos"></span>
+            <span class="espacio"></span><button type="button" class="sec" id="mArchivo">Cargar Excel o CSV</button></div>
+          <p class="estado" id="mEstado" role="status"></p>
+          <div class="resultado" id="mRes" aria-live="polite"></div>
+        </section>
+
         <details class="hoja repaso">
           <summary>Repaso de conceptos</summary>
           <dl>
@@ -154,6 +201,7 @@
           <label><input type="radio" name="pModo" value="c"> Datos clasificados (tabla)</label>
         </div>
         <div class="slot-datos"></div>
+        <div class="slot-tabla"></div>
         <section class="hoja" id="pTablaBox" hidden>
           <h3>Tabla de frecuencias</h3>
           <p class="ayuda">Una fila por intervalo: límite inferior, límite superior y frecuencia fᵢ. Ejemplo: <code>10 20 5</code>. También puedes cargar la tabla desde Excel o CSV (columnas Li, Ls, fi, o una columna con el intervalo [Li; Ls) y otra con fi).</p>
@@ -168,6 +216,25 @@
           <p class="estado" id="pTablaEstado" role="status"></p>
         </section>
         <section class="hoja"><div id="pRes"></div></section>
+        <section class="hoja">
+          <h3>¿Cuántos datos hay en un rango?</h3>
+          <p class="ayuda">Con datos no clasificados se cuentan exactamente. Con la tabla se interpola dentro del intervalo, suponiendo que los datos se reparten de forma uniforme.</p>
+          <div class="form">
+            <label>Pregunta
+              <select id="kTipo">
+                <option value="lt">Menos de a (x &lt; a)</option>
+                <option value="le">a o menos (x ≤ a)</option>
+                <option value="gt">Más de a (x &gt; a)</option>
+                <option value="ge">a o más (x ≥ a)</option>
+                <option value="eq">Exactamente a (x = a)</option>
+                <option value="entre">Entre a y b (a &lt; x &lt; b)</option>
+              </select>
+            </label>
+            <label>a<input type="number" id="kA" value="25" step="any"></label>
+            <label id="kBLabel" hidden>b<input type="number" id="kB" value="40" step="any"></label>
+          </div>
+          <div class="resultado" id="kRes" aria-live="polite"></div>
+        </section>
         <section class="hoja">
           <h3>Calcular un cuantil</h3>
           <div class="form">
@@ -201,7 +268,12 @@
         <p class="ubicacion">Unidad 1 · Tema 1 · Parte 4</p>
         <h2>Medidas de dispersión</h2>
         <p class="intro">Cuantifican qué tan separados están los datos respecto a la media.</p>
+        <div class="selector" role="radiogroup" aria-label="Tipo de datos">
+          <label><input type="radio" name="dModo" value="nc" checked> Datos no clasificados</label>
+          <label><input type="radio" name="dModo" value="c"> Datos clasificados (tabla)</label>
+        </div>
         <div class="slot-datos"></div>
+        <div class="slot-tabla"></div>
         <section class="hoja"><div id="dRes"></div></section>
         <section class="hoja">
           <h3>Porcentaje de datos por encima de un límite</h3>
@@ -348,12 +420,20 @@ C, 815, 25</textarea>
           <div id="xRes" aria-live="polite"></div>
         </section>
       </article>
+      <!-- ================= FORMULARIO ================= -->
+      <article class="tema" id="formulario" hidden>
+        <p class="ubicacion">Repaso</p>
+        <h2>Formulario por tema</h2>
+        <p class="intro">Todas las fórmulas que usa la calculadora, en el mismo orden que los temas.</p>
+        <div id="fRes" class="formulario"></div>
+      </article>
     </main>
   </div>
 </div>
 <script src="vendor/katex/katex.min.js"></script>
+<footer class="pie">Lo que escribes se guarda en este navegador para la próxima vez. <button type="button" class="enlace" id="btnOlvidar">Borrar lo guardado</button></footer>
 <input type="file" id="archivoGeneral" accept=".csv,.txt,.xlsx,.xls,.ods,text/csv,text/plain" hidden>
-<script src="js/estadistica.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/estadistica.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

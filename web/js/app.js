@@ -129,12 +129,12 @@
     document.querySelectorAll("[data-tema]").forEach(a => {
       if (a.dataset.tema === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    const art = $(id), caja = $("cajaDatos");
-    if (art.hasAttribute("data-usa-datos")) {
-      const slot = art.querySelector(".slot-datos");
-      if (id === "u1-posicion" && modoPosicion() === "c") { caja.hidden = true; }
-      else { slot.appendChild(caja); caja.hidden = false; }
-    } else caja.hidden = true;
+    const art = $(id), caja = $("cajaDatos"), tablaBox = $("pTablaBox");
+    const slotTabla = art.querySelector(".slot-tabla"), usaTabla = !!slotTabla && modoTabla() === "c";
+    if (usaTabla) { slotTabla.appendChild(tablaBox); tablaBox.hidden = false; } else tablaBox.hidden = true;
+    if (art.hasAttribute("data-usa-datos") && !usaTabla) { art.querySelector(".slot-datos").appendChild(caja); caja.hidden = false; }
+    else caja.hidden = true;
+    art.classList.remove("entra"); void art.offsetWidth; art.classList.add("entra"); // animación al cambiar de tema
     pintarEjemplosDatos();
     actualizarDatos();
   }
@@ -143,7 +143,7 @@
   function renderTema() {
     ({
       "u1-conceptos": renderConceptos, "u1-organizacion": renderOrganizacion, "u1-posicion": renderPosicion,
-      "u1-dispersion": renderDispersion, "u4-intervalos": renderIntervalo, "u4-hipotesis": renderHipotesis, "u4-chi": renderChi
+      "u1-dispersion": renderDispersion, "u4-intervalos": renderIntervalo, "u4-hipotesis": renderHipotesis, "u4-chi": renderChi, "formulario": renderFormulario
     }[temaActual] || (() => {}))();
   }
 
@@ -158,12 +158,12 @@
   function histogramaSVG(filas, dec) {
     const W = 640, H = 280, pl = 40, pr = 12, pt = 10, pb = 44, k = filas.length;
     const maxF = Math.max(...filas.map(r => r.f), 1), bw = (W - pl - pr) / k, Y = f => pt + (H - pt - pb) * (1 - f / maxF);
-    const barras = filas.map((r, i) => `<rect x="${pl + i * bw}" y="${Y(r.f)}" width="${bw}" height="${H - pb - Y(r.f)}" fill="var(--tinta)" fill-opacity=".85" stroke="var(--hoja)" stroke-width="1.5"><title>[${fmtF(r.li, dec)} ; ${fmtF(r.ls, dec)}): ${r.f}</title></rect>`).join("");
+    const barras = filas.map((r, i) => `<rect class="barra" style="--i:${i}" x="${pl + i * bw}" y="${Y(r.f)}" width="${bw}" height="${H - pb - Y(r.f)}" fill="var(--tinta)" fill-opacity=".85" stroke="var(--hoja)" stroke-width="1.5"><title>[${fmtF(r.li, dec)} ; ${fmtF(r.ls, dec)}): ${r.f}</title></rect>`).join("");
     const poli = filas.map((r, i) => `${pl + i * bw + bw / 2},${Y(r.f)}`).join(" ");
     const etq = filas.map((r, i) => `<text x="${pl + i * bw}" y="${H - pb + 16}" text-anchor="middle">${fmtF(r.li, dec)}</text>`).join("") + `<text x="${W - pr}" y="${H - pb + 16}" text-anchor="end">${fmtF(filas[k - 1].ls, dec)}</text>`;
     return `<figure class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histograma con polígono de frecuencias">
       <g font-size="12" fill="var(--suave)">${ejesY(maxF, Y, pl, W, pr)}${etq}<text x="${(W + pl) / 2}" y="${H - 4}" text-anchor="middle">Límites de clase</text></g>
-      ${barras}<polyline points="${poli}" fill="none" stroke="var(--resaltador)" stroke-width="3"/>
+      ${barras}<polyline class="trazo" pathLength="1" points="${poli}" fill="none" stroke="var(--resaltador)" stroke-width="3"/>
       ${filas.map((r, i) => `<circle cx="${pl + i * bw + bw / 2}" cy="${Y(r.f)}" r="3.5" fill="var(--resaltador)" stroke="var(--tinta)"/>`).join("")}
       <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--grafito)"/></svg>
       <figcaption>Histograma de frecuencias absolutas con su polígono de frecuencias.</figcaption></figure>`;
@@ -174,8 +174,8 @@
     const marcas = valores.map((v, i) => {
       const cx = pl + i * bw + bw / 2;
       return bastones
-        ? `<line x1="${cx}" x2="${cx}" y1="${H - pb}" y2="${Y(v)}" stroke="var(--tinta)" stroke-width="4"/><circle cx="${cx}" cy="${Y(v)}" r="6" fill="var(--resaltador)" stroke="var(--tinta)" stroke-width="2"><title>${esc(etiquetas[i])}: ${v}</title></circle>`
-        : `<rect x="${pl + i * bw + bw * 0.18}" y="${Y(v)}" width="${bw * 0.64}" height="${H - pb - Y(v)}" fill="var(--tinta)" rx="2"><title>${esc(etiquetas[i])}: ${v}</title></rect><text x="${cx}" y="${Y(v) - 6}" text-anchor="middle" font-size="12" fill="var(--tinta)" font-weight="700">${v}</text>`;
+        ? `<line class="baston" style="--i:${i}" x1="${cx}" x2="${cx}" y1="${H - pb}" y2="${Y(v)}" stroke="var(--tinta)" stroke-width="4"/><circle cx="${cx}" cy="${Y(v)}" r="6" fill="var(--resaltador)" stroke="var(--tinta)" stroke-width="2"><title>${esc(etiquetas[i])}: ${v}</title></circle>`
+        : `<rect class="barra" style="--i:${i}" x="${pl + i * bw + bw * 0.18}" y="${Y(v)}" width="${bw * 0.64}" height="${H - pb - Y(v)}" fill="var(--tinta)" rx="2"><title>${esc(etiquetas[i])}: ${v}</title></rect><text x="${cx}" y="${Y(v) - 6}" text-anchor="middle" font-size="12" fill="var(--tinta)" font-weight="700">${v}</text>`;
     }).join("");
     const etq = etiquetas.map((e, i) => `<text x="${pl + i * bw + bw / 2}" y="${H - pb + 16}" text-anchor="middle">${esc(String(e).slice(0, 14))}</text>`).join("");
     return `<figure class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titulo)}">
@@ -353,10 +353,12 @@
   $("oK").addEventListener("input", renderOrganizacion);
 
   /* ================= U1 · Posición ================= */
-  const modoPosicion = () => document.querySelector('input[name="pModo"]:checked').value;
-  document.querySelectorAll('input[name="pModo"]').forEach(r => r.addEventListener("change", () => {
-    $("pTablaBox").hidden = modoPosicion() !== "c";
-    irA("u1-posicion");
+  // Posición y dispersión comparten el modo (no clasificados / tabla) y la tabla de frecuencias
+  const modoTabla = () => document.querySelector('input[name="pModo"]:checked').value;
+  const sincronizarModo = v => document.querySelectorAll(`input[name="pModo"][value="${v}"], input[name="dModo"][value="${v}"]`).forEach(x => x.checked = true);
+  document.querySelectorAll('input[name="pModo"], input[name="dModo"]').forEach(r => r.addEventListener("change", () => {
+    sincronizarModo(r.value);
+    irA(temaActual);
   }));
 
   function leerTabla() {
@@ -393,7 +395,7 @@
 
   function renderPosicion() {
     const out = $("pRes");
-    if (modoPosicion() === "nc") {
+    if (modoTabla() === "nc") {
       if (!D) { out.innerHTML = sinDatos(); renderCuantil(); return; }
       const n = D.n, o = D.ord, m = D.moda;
       const med = n % 2
@@ -444,6 +446,7 @@
     }
     renderCuantil();
     renderPonderada();
+    renderConteo();
   }
 
   function renderCuantil() {
@@ -452,7 +455,7 @@
     const simbolo = { 4: "Q", 10: "D", 100: "P" }[q] + sub(k);
     if (!(k >= 1 && k <= q)) { out.innerHTML = `<p>k debe estar entre 1 y ${q}.</p>`; return; }
     const notaMax = k === q ? `<p class="nota">${simbolo} acumula el 100 % de los datos: siempre es el valor máximo (Q₄ = D₁₀ = P₁₀₀).</p>` : "";
-    if (modoPosicion() === "nc") {
+    if (modoTabla() === "nc") {
       if (!D) { out.innerHTML = ""; return; }
       const c = E.cuantilNC(D.ord, k, q);
       out.innerHTML = `<p class="grande">${simbolo} = <mark>${fmt(c.valor)}</mark></p><p>${pasoCuantilNC(c, simbolo, k, q, D.n)}</p>
@@ -466,7 +469,7 @@
   }
   $("pCuantil").addEventListener("change", renderCuantil);
   $("pK").addEventListener("input", renderCuantil);
-  $("pTabla").addEventListener("input", renderPosicion);
+  $("pTabla").addEventListener("input", () => renderTema());
   $("pDesdeDatos").addEventListener("click", () => {
     if (VALORES.length < 2) { $("pTablaEstado").className = "estado error"; $("pTablaEstado").textContent = "Primero escribe tus datos en el modo “Datos no clasificados”."; return; }
     const A = E.agrupar(VALORES, "sturges");
@@ -487,6 +490,7 @@
 
   /* ================= U1 · Dispersión ================= */
   function renderDispersion() {
+    if (modoTabla() === "c") { renderDispersionC(); return; }
     const out = $("dRes");
     if (!D) { out.innerHTML = sinDatos(); $("dLimRes").innerHTML = ""; return; }
     const n = D.n, x = VALORES, filasDev = x.map(v => [v, v - D.media, (v - D.media) ** 2, Math.abs(v - D.media)]);
@@ -517,6 +521,14 @@
   }
   function renderLimite() {
     const L = num("dLimite"), out = $("dLimRes");
+    if (modoTabla() === "c") {
+      const T = tablaClasificada();
+      if (!T || !Number.isFinite(L)) { out.innerHTML = ""; return; }
+      const A = acumuladaEn(T, L), c = T.n - A.F;
+      out.innerHTML = `<p class="grande"><mark>${pct(c / T.n * 100)}</mark> de los datos supera ${fmt(L)}</p>
+        <p>Interpolando en la tabla: ${tx(`n-F(${N(L)})=${T.n}-${N(A.F)}=${N(c)}`)} datos.</p>`;
+      return;
+    }
     if (!D || !Number.isFinite(L)) { out.innerHTML = ""; return; }
     const c = VALORES.filter(v => v > L).length;
     out.innerHTML = `<p class="grande"><mark>${pct(c / D.n * 100)}</mark> de los datos supera ${fmt(L)}</p><p>${c} de ${D.n} datos son mayores que ${fmt(L)}.</p>`;
@@ -549,7 +561,7 @@
     else { rechazo = area(crit, hi); marcas = [crit]; }
     const ex = Math.min(Math.max(est, lo), hi);
     return `<figure class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titulo)}">
-      ${rechazo}<path d="${camino}" fill="none" stroke="var(--tinta)" stroke-width="2"/>
+      <g class="rechazo">${rechazo}</g><path class="trazo" pathLength="1" d="${camino}" fill="none" stroke="var(--tinta)" stroke-width="2"/>
       <line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--grafito)"/>
       <g font-size="12" fill="var(--rojo)" text-anchor="middle">${marcas.map(c => `<line x1="${X(c)}" x2="${X(c)}" y1="${Y(0)}" y2="${pt}" stroke="var(--rojo)" stroke-dasharray="4 3"/><text x="${X(c)}" y="${H - 18}">${fmt(c, 3)}</text>`).join("")}</g>
       <line x1="${X(ex)}" x2="${X(ex)}" y1="${Y(0)}" y2="${pt}" stroke="var(--tinta)" stroke-width="3"/>
@@ -1087,9 +1099,289 @@
     renderSesgo();
   }));
 
+  /* ================= U1 · Cuentas al revés ================= */
+  const CASOS_REVES = {
+    total: ["Parte", "Porcentaje (%)", 8, 20],
+    parte: ["Total", "Porcentaje (%)", 36, 25],
+    indice: ["Total (a + b)", "Índice de a respecto a b", 36, 25],
+    razon: ["Total (a + b)", "Razón a/b", 50, 0.25]
+  };
+  function ajustarReves(conValores) {
+    const c = CASOS_REVES[$("rCaso").value];
+    $("rL1").textContent = c[0]; $("rL2").textContent = c[1];
+    if (conValores) { $("r1").value = c[2]; $("r2").value = c[3]; }
+  }
+  function renderReves() {
+    ajustarReves(false);
+    const caso = $("rCaso").value, a = num("r1"), b = num("r2"), out = $("rRes");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) { out.innerHTML = "<p>Completa los dos valores.</p>"; return; }
+    const entero = v => Math.abs(v - Math.round(v)) < 1e-9 ? "" : `<p class="nota">No da un número entero; en la práctica se redondea a ${fmt(Math.round(v), 0)}.</p>`;
+    if (caso === "total") {
+      if (!b) { out.innerHTML = "<p>El porcentaje no puede ser cero.</p>"; return; }
+      const N0 = a * 100 / b;
+      out.innerHTML = `<p class="grande">Total = <mark>${fmt(N0)}</mark></p>
+        ${txb(`\\frac{\\text{parte}}{\\text{total}}\\cdot 100=p\\;\\Rightarrow\\;\\text{total}=\\frac{\\text{parte}\\cdot 100}{p}=\\frac{${N(a)}\\cdot 100}{${N(b)}}=${N(N0)}`)}
+        <p>Si ${fmt(a)} representa el ${fmt(b)} %, el total es ${fmt(N0)}.</p>${entero(N0)}`;
+    } else if (caso === "parte") {
+      const p0 = a * b / 100;
+      out.innerHTML = `<p class="grande">Parte = <mark>${fmt(p0)}</mark></p>
+        ${txb(`\\text{parte}=\\frac{\\text{total}\\cdot p}{100}=\\frac{${N(a)}\\cdot ${N(b)}}{100}=${N(p0)}`)}${entero(p0)}`;
+    } else {
+      const r = caso === "indice" ? b / 100 : b;
+      if (r <= -1) { out.innerHTML = "<p>La razón debe ser mayor que −1.</p>"; return; }
+      const vb = a / (1 + r), va = a - vb;
+      out.innerHTML = `<p class="grande">a = <mark>${fmt(va)}</mark> y b = <mark>${fmt(vb)}</mark></p>
+        <ol class="pasos">
+          ${caso === "indice" ? `<li>El índice es la razón por 100: ${tx(`\\frac{a}{b}\\cdot 100=${N(b)}\\;\\Rightarrow\\;\\frac{a}{b}=${N(r)}`)}</li>` : `<li>La razón es ${tx(`\\frac{a}{b}=${N(r)}`)}, es decir, ${tx(`a=${N(r)}\\,b`)}.</li>`}
+          <li>Como ${tx(`a+b=${N(a)}`)}: ${tx(`${N(r)}\\,b+b=${N(a)}\\;\\Rightarrow\\;b=\\frac{${N(a)}}{1+${N(r)}}=${N(vb)}`)}</li>
+          <li>${tx(`a=${N(a)}-${N(vb)}=${N(va)}`)}</li>
+        </ol>${entero(va)}`;
+    }
+  }
+  $("rCaso").addEventListener("change", () => { ajustarReves(true); renderReves(); });
+  ["r1", "r2"].forEach(id => $(id).addEventListener("input", renderReves));
+
+  /* ================= U1 · Muestreo estratificado y por conglomerados ================= */
+  function leerEstratos(txt) {
+    const filas = []; let ult = "";
+    for (const l of txt.split(/\n+/).map(x => x.trim()).filter(Boolean)) {
+      const p = /[;\t]/.test(l) ? l.split(/\s*[;\t]\s*/) : l.split(/\s*,\s*/);
+      const N0 = Number(String(p[p.length - 1]).replace(/\s/g, ""));
+      if (p.length < 2 || !Number.isFinite(N0) || N0 < 0 || /^total/i.test(p[0])) continue;
+      if (p.length >= 3) { const e = p[0] || ult; ult = e; filas.push({ estrato: e, sub: p.slice(1, -1).join(" "), N: N0 }); }
+      else filas.push({ estrato: p[0] || `Estrato ${filas.length + 1}`, sub: null, N: N0 });
+    }
+    return filas;
+  }
+  function renderMuestreo() {
+    const out = $("mRes"), n = Math.round(num("mN")), filas = leerEstratos($("mTabla").value);
+    if (!filas.length) { out.innerHTML = "<p>Escribe al menos un estrato con su cantidad.</p>"; return; }
+    const Nt = filas.reduce((a, f) => a + f.N, 0);
+    if (!(n >= 1) || n > Nt) { out.innerHTML = `<p>n debe estar entre 1 y N = ${Nt}.</p>`; return; }
+    const con = filas.some(f => f.sub !== null), fr = n / Nt;
+    const exact = filas.map(f => f.N * n / Nt), red = exact.map(Math.round);
+    let final = red, ajuste = false;
+    if (red.reduce((a, b) => a + b, 0) !== n) { // método del mayor residuo
+      final = exact.map(Math.floor);
+      const orden = exact.map((e, i) => [e - final[i], i]).sort((x, y) => y[0] - x[0]);
+      for (let j = 0; j < n - final.reduce((a, b) => a + b, 0); j++) final[orden[j][1]]++;
+      ajuste = true;
+    }
+    const grupos = [...new Set(filas.map(f => f.estrato))];
+    out.innerHTML = `
+      <p class="grande">Fracción de muestreo f = <mark>${fmt(fr)}</mark></p>
+      ${txb(`f=\\frac{n}{N}=\\frac{${n}}{${Nt}}=${N(fr)}`)}
+      <p>Cada ${con ? "subestrato" : "estrato"} aporta a la muestra en la misma proporción que tiene en la población: ${tx(`n_i=N_i\\cdot\\frac{n}{N}`)}.</p>
+      <div class="tabla-scroll"><table class="calc"><thead><tr><th>Estrato</th>${con ? "<th>Subestrato</th>" : ""}<th>${txs("N_i")}</th><th>${txs("n_i=N_i\\cdot f")}</th><th>Cuota ${txs("n_i")}</th></tr></thead><tbody>
+      ${filas.map((f, i) => `<tr><td>${esc(f.estrato)}</td>${con ? `<td>${esc(f.sub)}</td>` : ""}<td>${f.N}</td><td>${txs(`${f.N}\\cdot ${N(fr)}=${N(exact[i])}`)}</td><td><strong>${final[i]}</strong></td></tr>`).join("")}
+      <tr class="total"><td>Total</td>${con ? "<td></td>" : ""}<td>${Nt}</td><td>${fmt(exact.reduce((a, b) => a + b, 0))}</td><td>${final.reduce((a, b) => a + b, 0)}</td></tr></tbody></table></div>
+      ${con ? `<p>Por estrato: ${grupos.map(g => { const ix = filas.map((f, i) => f.estrato === g ? i : -1).filter(i => i >= 0); return `<strong>${esc(g)}</strong> ${ix.map(i => final[i]).join(" + ")} = ${ix.reduce((a, i) => a + final[i], 0)}`; }).join("; ")}.</p>` : ""}
+      <p class="nota">${ajuste ? `Al redondear normalmente la suma no daba ${n}; se usó el método del mayor residuo: primero se toma la parte entera y las unidades que faltan van a los estratos con mayor parte decimal.` : `Cada cuota se redondea al entero más cercano y la suma da n = ${n}.`}</p>`;
+  }
+  ["mN", "mTabla"].forEach(id => $(id).addEventListener("input", renderMuestreo));
+  botonesEjemplo("mEjemplos", [
+    { nombre: "Ej. 7: establecimientos", n: 15, t: "Farmacias, 12\nRestaurantes, 8\nColegios, 36\nLibrerías, 4" },
+    { nombre: "Ej. 8: conglomerados", n: 28, t: "Empleados, Públicos, 84\n, Privados, 62\nIndependientes, Comerciantes, 120\n, Productores, 41\n, Transportistas, 93" }
+  ], ej => { $("mN").value = ej.n; $("mTabla").value = ej.t; renderMuestreo(); });
+
+  /* ================= ¿Cuántos datos hay en un rango? ================= */
+  // F(x) interpolada en la tabla: datos menores que x
+  function acumuladaEn(T, x) {
+    const f = T.filas;
+    if (x <= f[0].li) return { F: 0, fuera: "abajo" };
+    if (x >= f[f.length - 1].ls) return { F: T.n, fuera: "arriba" };
+    const i = f.findIndex(r => x >= r.li && x < r.ls), r = f[i];
+    return { F: r.Fant + (x - r.li) * r.f / r.t, i, r };
+  }
+  function pasoAcumulada(T, x, A) {
+    if (A.fuera === "abajo") return `${tx(`F(${N(x)})=0`)} (está por debajo de la tabla)`;
+    if (A.fuera === "arriba") return `${tx(`F(${N(x)})=n=${T.n}`)} (está por encima de la tabla)`;
+    return `${N(x).replace(/\{,\}/g, ",")} está en la clase ${A.i + 1} [${fmt(A.r.li)} ; ${fmt(A.r.ls)}):${txb(`F(${N(x)})=F_{i-1}+\\frac{(x-L_i)\\,f_i}{t}=${A.r.Fant}+\\frac{(${N(x)}-${P(A.r.li)})\\cdot ${A.r.f}}{${N(A.r.t)}}=${N(A.F)}`)}`;
+  }
+  function renderConteo() {
+    const tipo = $("kTipo").value, a = num("kA"), b = num("kB"), out = $("kRes");
+    $("kBLabel").hidden = tipo !== "entre";
+    if (!Number.isFinite(a) || (tipo === "entre" && !(b > a))) { out.innerHTML = `<p>${tipo === "entre" ? "Escribe a y un b mayor que a." : "Escribe el valor a."}</p>`; return; }
+    const texto = { lt: `menos de ${fmt(a)}`, le: `${fmt(a)} o menos`, gt: `más de ${fmt(a)}`, ge: `${fmt(a)} o más`, eq: `exactamente ${fmt(a)}`, entre: `entre ${fmt(a)} y ${fmt(b)}` }[tipo];
+    if (modoTabla() === "nc") {
+      if (!D) { out.innerHTML = sinDatos(); return; }
+      const prueba = { lt: v => v < a, le: v => v <= a, gt: v => v > a, ge: v => v >= a, eq: v => v === a, entre: v => v > a && v < b }[tipo];
+      const si = D.ord.filter(prueba);
+      out.innerHTML = `<p class="grande"><mark>${si.length}</mark> de ${D.n} datos (${pct(si.length / D.n * 100)}) son ${texto}.</p>
+        <p class="nota">${si.length ? `Datos que cumplen: ${si.length <= 80 ? si.map(v => fmt(v)).join("; ") : si.slice(0, 80).map(v => fmt(v)).join("; ") + "…"}` : "Ningún dato cumple la condición."}</p>`;
+      return;
+    }
+    const T = tablaClasificada();
+    if (!T) { out.innerHTML = sinDatos("Escribe la tabla de frecuencias arriba."); return; }
+    if (tipo === "eq") { out.innerHTML = `<p>En datos agrupados en intervalos no se puede saber cuántos valen exactamente ${fmt(a)}. Usa «a o menos» y «menos de», o la tabla de simple inspección.</p>`; return; }
+    const A = acumuladaEn(T, a), B = tipo === "entre" ? acumuladaEn(T, b) : null;
+    const res = tipo === "lt" || tipo === "le" ? A.F : tipo === "entre" ? B.F - A.F : T.n - A.F;
+    const formula = tipo === "lt" || tipo === "le" ? `F(${N(a)})=${N(A.F)}` : tipo === "entre" ? `F(${N(b)})-F(${N(a)})=${N(B.F)}-${N(A.F)}=${N(res)}` : `n-F(${N(a)})=${T.n}-${N(A.F)}=${N(res)}`;
+    out.innerHTML = `<p class="grande">≈ <mark>${fmt(Math.round(res), 0)}</mark> datos son ${texto} <span class="nota">(${fmt(res)}; ${pct(res / T.n * 100)})</span></p>
+      <ol class="pasos">
+        <li>${pasoAcumulada(T, a, A)}</li>
+        ${B ? `<li>${pasoAcumulada(T, b, B)}</li>` : ""}
+        <li>${tx(formula)}</li>
+      </ol>
+      <p class="nota">F(x) es la cantidad estimada de datos menores que x. En datos continuos, «menos de» y «a o menos» dan lo mismo.</p>`;
+  }
+  $("kTipo").addEventListener("change", renderConteo);
+  ["kA", "kB"].forEach(id => $(id).addEventListener("input", renderConteo));
+
+  /* ================= U1 · Dispersión con datos clasificados ================= */
+  function renderDispersionC() {
+    const out = $("dRes"), T = tablaClasificada();
+    if (!T) { out.innerHTML = sinDatos("Escribe la tabla de frecuencias arriba."); $("dLimRes").innerHTML = ""; return; }
+    const M = E.medidasAgrupadas(T), n = T.n, f = T.filas, xm = M.media;
+    const filas = f.map(r => { const d = r.xi - xm; return { ...r, d, d2: d * d, fd2: r.f * d * d, fad: r.f * Math.abs(d) }; });
+    const sc = filas.reduce((a, r) => a + r.fd2, 0), sabs = filas.reduce((a, r) => a + r.fad, 0);
+    const varM = sc / (n - 1), varP = sc / n, s = Math.sqrt(varM), sp = Math.sqrt(varP), dm = sabs / n, cv = s / Math.abs(xm) * 100;
+    const R = f[f.length - 1].ls - f[0].li, q1 = M.q1.valor, q3 = M.q3.valor;
+    const cvTxt = cv < 10 ? "baja (datos homogéneos)" : cv <= 30 ? "moderada" : "alta (datos heterogéneos)";
+    out.innerHTML = `
+      <div class="destacados">
+        <div class="dato"><div class="v">${fmt(R)}</div><div class="n">Rango R</div></div>
+        <div class="dato"><div class="v">${fmt(varM)}</div><div class="n">Varianza s²</div></div>
+        <div class="dato"><div class="v"><mark>${fmt(s)}</mark></div><div class="n">Desviación estándar s</div></div>
+        <div class="dato"><div class="v">${pct(cv)}</div><div class="n">Coef. de variación</div></div>
+      </div>
+      <div class="medidas">
+        <div class="medida"><h4>Media</h4>${txb(`\\bar{x}=\\frac{\\sum x_i f_i}{n}=\\frac{${N(M.sxf)}}{${n}}=${N(xm)}`)}<p>Se usa la marca de clase xᵢ como representante de cada intervalo.</p></div>
+        <div class="medida"><h4>Rango</h4>${txb(`R=L_{s,\\text{última}}-L_{i,\\text{primera}}=${N(f[f.length - 1].ls)}-${P(f[0].li)}=${N(R)}`)}</div>
+        <div class="medida"><h4>Varianza</h4>${txb(`s^2=\\frac{\\sum f_i(x_i-\\bar{x})^2}{n-1}=\\frac{${N(sc)}}{${n - 1}}=${N(varM)}`)}${txb(`\\sigma^2=\\frac{\\sum f_i(x_i-\\mu)^2}{N}=\\frac{${N(sc)}}{${n}}=${N(varP)}`)}</div>
+        <div class="medida"><h4>Desviación estándar</h4>${txb(`s=\\sqrt{${N(varM)}}=${N(s)}`)}${txb(`\\sigma=\\sqrt{${N(varP)}}=${N(sp)}`)}</div>
+        <div class="medida"><h4>Rango intercuartil</h4>${txb(`RIC=Q_3-Q_1=${N(q3)}-${P(q1)}=${N(q3 - q1)}`)}<p>Cuartiles con ${tx(`L_i+\\frac{(\\frac{kn}{4}-F_{i-1})\\,t}{f_i}`)}.</p></div>
+        <div class="medida"><h4>Desviación media</h4>${txb(`DM=\\frac{\\sum f_i|x_i-\\bar{x}|}{n}=\\frac{${N(sabs)}}{${n}}=${N(dm)}`)}</div>
+        <div class="medida"><h4>Coeficiente de variación</h4>${txb(`CV=\\frac{s}{\\bar{x}}\\cdot 100\\,\\%=\\frac{${N(s)}}{${N(xm)}}\\cdot 100\\,\\%=${N(cv, 2)}\\,\\%`)}<p>Variabilidad ${cvTxt}.</p></div>
+      </div>
+      <h4>Tabla de desviaciones (x̄ = ${fmt(xm)})</h4>
+      <div class="tabla-scroll"><table class="calc"><thead><tr><th>Iᵢ</th><th>${txs("x_i")}</th><th>${txs("f_i")}</th><th>${txs("x_i-\\bar{x}")}</th><th>${txs("(x_i-\\bar{x})^2")}</th><th>${txs("f_i(x_i-\\bar{x})^2")}</th><th>${txs("f_i|x_i-\\bar{x}|")}</th></tr></thead><tbody>
+      ${filas.map(r => `<tr><td>[${fmtF(r.li, T.dec)} ; ${fmtF(r.ls, T.dec)})</td><td>${fmt(r.xi)}</td><td>${r.f}</td><td>${txs(`${N(r.xi)}-${P(xm)}=${N(r.d)}`)}</td><td>${txs(`${P(r.d)}^2=${N(r.d2)}`)}</td><td>${txs(`${r.f}\\cdot ${N(r.d2)}=${N(r.fd2)}`)}</td><td>${txs(`${r.f}\\cdot ${N(Math.abs(r.d))}=${N(r.fad)}`)}</td></tr>`).join("")}
+      <tr class="total"><td>Total</td><td></td><td>${n}</td><td></td><td></td><td>${fmt(sc)}</td><td>${fmt(sabs)}</td></tr></tbody></table></div>`;
+    renderLimite();
+  }
+
+  /* ================= Formulario por tema ================= */
+  const FORMULARIO = [
+    ["Conceptos y medidas cualitativas", "u1-conceptos", [
+      ["Razón", "\\frac{a}{b}"], ["Índice", "\\frac{a}{b}\\cdot 100"], ["Proporción", "\\frac{a}{a+b}"], ["Porcentaje", "\\frac{a}{a+b}\\cdot 100"],
+      ["Incremento", "\\frac{H-h}{h}\\cdot 100"], ["Decremento", "\\frac{H-h}{H}\\cdot 100"], ["Porcentaje de error", "\\frac{|A-B|}{A}\\cdot 100"],
+      ["Tasa", "\\frac{\\text{ocurrencias}}{\\text{población}}\\cdot 10^n"], ["Muestreo proporcional", "n_i=N_i\\cdot\\frac{n}{N}"]]],
+    ["Organización de datos", "u1-organizacion", [
+      ["Sturges", "k=1+3{,}3\\log n"], ["Máximo entero", "k=\\lfloor 10\\log n\\rfloor"], ["Longitud de alcance", "l_a=D-d+c"],
+      ["Tamaño de clase", "t=\\frac{l_a}{k}\\;(\\text{hacia arriba})"], ["Marca de clase", "x_i=\\frac{L_i+L_s}{2}"],
+      ["Frecuencia relativa", "h_i=\\frac{f_i}{n}"], ["Porcentaje", "p_i=h_i\\cdot 100"], ["Acumulada", "F_i=F_{i-1}+f_i"], ["Relativa acumulada", "H_i=\\frac{F_i}{n}"]]],
+    ["Medidas de posición", "u1-posicion", [
+      ["Media (no clasificados)", "\\bar{x}=\\frac{\\sum x_i}{n}"], ["Media (clasificados)", "\\bar{x}=\\frac{\\sum x_i f_i}{n}"], ["Media geométrica", "\\bar{x}_g=\\sqrt[n]{x_1x_2\\cdots x_n}"],
+      ["Media armónica", "\\bar{x}_h=\\frac{n}{\\sum \\frac{1}{x_i}}"], ["Media ponderada", "\\bar{x}_p=\\frac{\\sum w_i x_i}{\\sum w_i}"],
+      ["Cuantil (no clasificados)", "\\text{posición}=\\frac{k(n+1)}{q}"], ["Cuantil (clasificados)", "L_i+\\frac{\\left(\\frac{kn}{q}-F_{i-1}\\right)t}{f_i}"],
+      ["Moda (clasificados)", "m_o=L_i+t\\cdot\\frac{d_1}{d_1+d_2}"], ["Datos menores que x", "F(x)=F_{i-1}+\\frac{(x-L_i)\\,f_i}{t}"]]],
+    ["Medidas de dispersión", "u1-dispersion", [
+      ["Rango", "R=x_{\\text{máx}}-x_{\\text{mín}}"], ["Varianza muestral", "s^2=\\frac{\\sum (x_i-\\bar{x})^2}{n-1}"], ["Varianza poblacional", "\\sigma^2=\\frac{\\sum (x_i-\\mu)^2}{N}"],
+      ["Varianza (clasificados)", "s^2=\\frac{\\sum f_i(x_i-\\bar{x})^2}{n-1}"], ["Desviación estándar", "s=\\sqrt{s^2}"],
+      ["Rango intercuartil", "RIC=Q_3-Q_1"], ["Desviación media", "DM=\\frac{\\sum |x_i-\\bar{x}|}{n}"], ["Coeficiente de variación", "CV=\\frac{s}{\\bar{x}}\\cdot 100\\,\\%"]]],
+    ["Estimación e intervalos de confianza", "u4-intervalos", [
+      ["Error estándar (media)", "EE=\\frac{\\sigma}{\\sqrt{n}}"], ["Error estándar (proporción)", "EE=\\sqrt{\\frac{\\hat{p}\\hat{q}}{n}}"], ["Intervalo Z", "\\bar{x}\\pm z_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}"],
+      ["Intervalo t", "\\bar{x}\\pm t_{\\alpha/2,\\,n-1}\\frac{s}{\\sqrt{n}}"], ["Intervalo de proporción", "\\hat{p}\\pm z_{\\alpha/2}\\sqrt{\\frac{\\hat{p}\\hat{q}}{n}}"],
+      ["Tamaño de muestra (media)", "n=\\left(\\frac{z_{\\alpha/2}\\,\\sigma}{E}\\right)^2"], ["Tamaño de muestra (proporción)", "n=\\frac{z_{\\alpha/2}^2\\,\\hat{p}\\hat{q}}{E^2}"],
+      ["Sesgo", "\\text{Sesgo}=E(\\hat{\\theta})-\\theta"], ["Error cuadrático medio", "ECM=V(\\hat{\\theta})+\\text{Sesgo}^2"]]],
+    ["Pruebas de hipótesis", "u4-hipotesis", [
+      ["Z para la media", "z=\\frac{\\bar{x}-\\mu_0}{\\sigma/\\sqrt{n}}"], ["t para la media", "t=\\frac{\\bar{x}-\\mu_0}{s/\\sqrt{n}},\\quad gl=n-1"],
+      ["Z para la proporción", "z=\\frac{\\hat{p}-p_0}{\\sqrt{p_0q_0/n}}"], ["Decisión", "\\text{valor } p<\\alpha\\;\\Rightarrow\\;\\text{se rechaza }H_0"]]],
+    ["Chi-cuadrado de independencia", "u4-chi", [
+      ["Frecuencia esperada", "E=\\frac{\\text{total fila}\\cdot\\text{total columna}}{N}"], ["Estadístico", "\\chi^2=\\sum\\frac{(O-E)^2}{E}"], ["Grados de libertad", "gl=(f-1)(c-1)"]]]
+  ];
+  let formularioListo = false;
+  function renderFormulario() {
+    if (formularioListo) return;
+    $("fRes").innerHTML = FORMULARIO.map(([titulo, id, items]) => `
+      <section class="hoja">
+        <h3><a href="#${id}">${titulo}</a></h3>
+        <dl class="formulas">${items.map(([nom, l]) => `<dt>${nom}</dt><dd>${tx(l)}</dd>`).join("")}</dl>
+      </section>`).join("");
+    formularioListo = true;
+  }
+
+  /* ================= Imprimir o guardar PDF ================= */
+  let detallesCerrados = [];
+  window.addEventListener("beforeprint", () => {
+    detallesCerrados = [...document.querySelectorAll("details:not([open])")];
+    detallesCerrados.forEach(d => d.open = true);
+    document.title = `${$(temaActual).querySelector("h2").textContent} · Calculadora Estadística`;
+  });
+  window.addEventListener("afterprint", () => { detallesCerrados.forEach(d => d.open = false); document.title = "Calculadora Estadística"; });
+  $("btnImprimir").addEventListener("click", () => window.print());
+
+  /* ================= Modo oscuro ================= */
+  const raiz = document.documentElement;
+  function pintarBotonTema() {
+    const oscuro = raiz.dataset.tema === "oscuro" || (!raiz.dataset.tema && matchMedia("(prefers-color-scheme: dark)").matches);
+    $("btnTema").textContent = oscuro ? "Modo claro" : "Modo oscuro";
+    $("btnTema").setAttribute("aria-pressed", String(oscuro));
+    return oscuro;
+  }
+  $("btnTema").addEventListener("click", () => {
+    const nuevo = pintarBotonTema() ? "claro" : "oscuro";
+    raiz.classList.add("cambiando-tema");
+    raiz.dataset.tema = nuevo;
+    try { localStorage.setItem("calc-tema", nuevo); } catch (e) { /* sin almacenamiento */ }
+    pintarBotonTema();
+    setTimeout(() => raiz.classList.remove("cambiando-tema"), 400);
+  });
+  pintarBotonTema();
+
+  /* ================= Guardado automático ================= */
+  const CLAVE = "calc-estadistica-v1";
+  const campos = () => [...document.querySelectorAll("main input[id], main textarea[id], main select[id], main input[type=radio]")].filter(e => e.type !== "file");
+  function guardar() {
+    const datos = {};
+    for (const e of campos()) {
+      if (e.type === "radio") { if (e.checked) datos["radio:" + e.name] = e.value; }
+      else datos[e.id] = e.type === "checkbox" ? e.checked : e.value;
+    }
+    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* lleno o bloqueado */ }
+  }
+  let reloj = null;
+  const guardarPronto = () => { clearTimeout(reloj); reloj = setTimeout(guardar, 400); };
+  ["input", "change", "click"].forEach(ev => document.addEventListener(ev, guardarPronto));
+  function restaurar() {
+    let datos;
+    try { datos = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { datos = null; }
+    if (!datos) return false;
+    for (const e of campos()) {
+      if (e.type === "radio") { if (datos["radio:" + e.name] !== undefined) e.checked = datos["radio:" + e.name] === e.value; }
+      else if (e.id in datos) { if (e.type === "checkbox") e.checked = !!datos[e.id]; else e.value = datos[e.id]; }
+    }
+    return true;
+  }
+  $("btnOlvidar").addEventListener("click", () => {
+    if (!confirm("¿Borrar todo lo que se guardó en este navegador y volver a los ejemplos?")) return;
+    try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ }
+    ["input", "change", "click"].forEach(ev => document.removeEventListener(ev, guardarPronto));
+    location.reload();
+  });
+
+  $("mArchivo").addEventListener("click", () => pedirArchivo("mEstado", libro => {
+    const lineas = primeraHojaUtil(libro, filas => {
+      const l = filas.filter(f => !/^total/i.test(String(f[0]).trim()))
+        .map(f => { while (f.length && f[f.length - 1] === "") f.pop(); return f; })
+        .filter(f => f.length >= 2 && textoNum(f[f.length - 1], libro.sep) !== null)
+        .map(f => [...f.slice(0, -1).map(c => String(c).replace(/[,;]/g, " ")), textoNum(f[f.length - 1], libro.sep)].join(", "));
+      return l.length ? l : null;
+    });
+    if (!lineas) { $("mEstado").className = "estado error"; $("mEstado").textContent = `No encontré filas con un nombre y una cantidad en ${libro.nombre}.`; return; }
+    $("mTabla").value = lineas.join("\n"); renderMuestreo();
+    $("mEstado").className = "estado"; $("mEstado").textContent = `${lineas.length} filas leídas de ${libro.nombre}.`;
+  }));
+
   // Inicio
   $("datos").value = EJEMPLOS_DATOS["u1-dispersion"][0][1];
+  restaurar();
+  sincronizarModo(modoTabla());
+  ajustarReves(false);
   renderConceptos();
+  renderReves();
+  renderMuestreo();
   renderPonderada();
   renderSesgo();
   irA(location.hash.slice(1) || "u1-conceptos");
