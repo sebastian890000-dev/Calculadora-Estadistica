@@ -149,7 +149,7 @@ input[type=number],input[type=text],select{
 .dato .n{font-size:.85rem;color:var(--suave)}
 
 .medidas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.medida{border:1.5px solid var(--cuadro);border-radius:4px;padding:12px 14px}
+.medida{border:1.5px solid var(--cuadro);border-radius:4px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
 .medida h4{margin:0 0 4px}
 .medida .v{font:800 1.35rem "Bricolage Grotesque",sans-serif;color:var(--tinta);font-variant-numeric:tabular-nums}
 .medida p{margin:4px 0;font-size:.92rem}

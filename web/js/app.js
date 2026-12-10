@@ -168,6 +168,48 @@
       <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--grafito)"/></svg>
       <figcaption>Histograma de frecuencias absolutas con su polígono de frecuencias.</figcaption></figure>`;
   }
+  /* ---------- Ojivas «menor que» y «mayor que» ----------
+     filas: [{ li, ls, f }] seguidas. En cada límite de clase L:
+     «menor que» = datos por debajo de L (Fᵢ) y «mayor que» = datos desde L en adelante (n − Fᵢ). */
+  function puntosOjiva(filas) {
+    const n = filas.reduce((a, r) => a + r.f, 0);
+    const pts = [{ L: filas[0].li, menor: 0 }];
+    let F = 0;
+    for (const r of filas) { F += r.f; pts.push({ L: r.ls, menor: F }); }
+    return { n, pts: pts.map(p => ({ ...p, mayor: n - p.menor })) };
+  }
+  function ojivasSVG(filas, dec) {
+    const { n, pts } = puntosOjiva(filas);
+    const W = 640, H = 320, pl = 44, pr = 16, pt = 40, pb = 48;
+    const x0 = pts[0].L, x1 = pts.at(-1).L, X = v => pl + (v - x0) / (x1 - x0 || 1) * (W - pl - pr), Y = f => pt + (H - pt - pb) * (1 - f / (n || 1));
+    // Las dos ojivas se cruzan en n/2: la abscisa del cruce es la mediana
+    const k = pts.findIndex(p => p.menor >= n / 2), a = pts[Math.max(k - 1, 0)], b = pts[k];
+    const me = b.menor === a.menor ? b.L : a.L + (n / 2 - a.menor) * (b.L - a.L) / (b.menor - a.menor);
+    const linea = (campo, color) => `<polyline class="trazo" pathLength="1" points="${pts.map(p => `${X(p.L)},${Y(p[campo])}`).join(" ")}" fill="none" stroke="${color}" stroke-width="3"/>`
+      + pts.map(p => `<circle cx="${X(p.L)}" cy="${Y(p[campo])}" r="4" fill="${color}" stroke="var(--hoja)" stroke-width="1.5"><title>${campo === "menor" ? "Menos de" : "Desde"} ${fmtF(p.L, dec)}: ${p[campo]} datos</title></circle>`).join("");
+    const etq = pts.map(p => `<text x="${X(p.L)}" y="${H - pb + 16}" text-anchor="middle">${fmtF(p.L, dec)}</text>`).join("");
+    return `<figure class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ojivas menor que y mayor que; se cruzan en la mediana ${fmt(me)}">
+      <g font-size="12" fill="var(--suave)">${ejesY(n, Y, pl, W, pr)}${etq}<text x="${(W + pl) / 2}" y="${H - 6}" text-anchor="middle">Límites de clase</text></g>
+      <line x1="${X(me)}" x2="${X(me)}" y1="${Y(n / 2)}" y2="${H - pb}" stroke="var(--grafito)" stroke-dasharray="5 4"/>
+      <line x1="${pl}" x2="${X(me)}" y1="${Y(n / 2)}" y2="${Y(n / 2)}" stroke="var(--grafito)" stroke-dasharray="5 4"/>
+      ${linea("menor", "var(--tinta)")}${linea("mayor", "var(--rojo)")}
+      <circle cx="${X(me)}" cy="${Y(n / 2)}" r="6" fill="var(--resaltador)" stroke="var(--tinta)" stroke-width="2"><title>Cruce: mediana ≈ ${fmt(me)}</title></circle>
+      <text x="${X(me) + 8}" y="${Y(n / 2) - 8}" font-size="12" font-weight="700" fill="var(--tinta)">Me ≈ ${fmt(me, 2)}</text>
+      <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--grafito)"/>
+      <g font-size="12" fill="var(--tinta)"><rect x="${pl}" y="10" width="18" height="4" fill="var(--tinta)"/><text x="${pl + 24}" y="16">Ojiva «menor que» (ascendente)</text>
+      <rect x="${pl + 250}" y="10" width="18" height="4" fill="var(--rojo)"/><text x="${pl + 274}" y="16">Ojiva «mayor que» (descendente)</text></g></svg>
+      <figcaption>Ojivas de frecuencias acumuladas. La «menor que» sube desde 0 hasta n = ${n}; la «mayor que» baja de n a 0. Se cruzan a la altura n/2 = ${fmt(n / 2)}, sobre la mediana.</figcaption></figure>`;
+  }
+  function ojivasHTML(filas, dec) {
+    const { n, pts } = puntosOjiva(filas), d = Math.max(dec, 0);
+    return `<h3>Ojivas «menor que» y «mayor que»</h3>
+      <p class="ayuda">Se trabaja con los límites de clase. «Menor que» cuenta los datos que están por debajo de cada límite (es la Fᵢ); «mayor que» cuenta los datos desde ese límite en adelante: n − Fᵢ.</p>
+      <div class="tabla-scroll"><table class="calc"><thead><tr><th>Límite L</th><th>Menos de L</th><th>% «menor que»</th><th>L o más</th><th>% «mayor que»</th></tr></thead><tbody>
+      ${pts.map((p, i) => `<tr><td>${fmtF(p.L, d)}</td><td>${p.menor}</td><td>${fmt(p.menor / n * 100, 2)}</td><td>${txs(i === 0 ? `${n}` : `${n}-${p.menor}=${p.mayor}`)}</td><td>${fmt(p.mayor / n * 100, 2)}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${ojivasSVG(filas, d)}`;
+  }
+
   function columnasSVG(etiquetas, valores, titulo, bastones) {
     const W = 640, H = 270, pl = 40, pr = 12, pt = 10, pb = 44, k = etiquetas.length;
     const maxF = Math.max(...valores, 1), bw = (W - pl - pr) / k, Y = f => pt + (H - pt - pb) * (1 - f / maxF);
@@ -201,7 +243,8 @@
   /* ================= U1 · Conceptos ================= */
   function renderConceptos() {
     const a = num("cA"), b = num("cB"), na = esc($("cNomA").value || "a"), nb = esc($("cNomB").value || "b");
-    $("cRes1").innerHTML = Number.isFinite(a) && Number.isFinite(b) && b !== 0 && a + b !== 0 ? `
+    $("cRes1").innerHTML = (a < 0 || b < 0) ? `<p class="estado error">a y b son cantidades: no pueden ser negativas.</p>`
+      : Number.isFinite(a) && Number.isFinite(b) && b !== 0 && a + b !== 0 ? `
       <div class="medidas">
         <div class="medida"><h4>Razón</h4>${txb(`\\frac{a}{b}=\\frac{${N(a)}}{${N(b)}}=${N(a / b)}`)}<p>Por cada 1 de «${nb}» hay ${fmt(a / b, 2)} de «${na}».</p></div>
         <div class="medida"><h4>Índice</h4>${txb(`\\frac{a}{b}\\cdot 100=\\frac{${N(a)}}{${N(b)}}\\cdot 100=${N(a / b * 100, 2)}`)}<p>Por cada 100 de «${nb}» hay ${fmt(a / b * 100, 2)} de «${na}».</p></div>
@@ -216,12 +259,14 @@
         <p class="grande"><mark>${sube ? "Incremento" : "Decremento"} de ${pct(sube ? (H - h) / h * 100 : (H - h) / H * 100)}</mark></p>
         ${txb(`\\frac{H-h}{${sube ? "h" : "H"}}\\cdot 100=\\frac{${N(H)}-${P(h)}}{${N(sube ? h : H)}}\\cdot 100=${N(sube ? (H - h) / h * 100 : (H - h) / H * 100, 2)}\\,\\%`)}
         <p class="nota">h es el valor menor y H el mayor. El incremento se divide entre h y el decremento entre H.</p>`;
-    } else $("cRes2").innerHTML = "<p>Escribe dos valores distintos y diferentes de cero.</p>";
+    } else if (Number.isFinite(ini) && ini === fin && ini !== 0) {
+      $("cRes2").innerHTML = `<p class="grande"><mark>Sin cambio: 0 %</mark></p><p class="nota">El valor inicial y el final son iguales (${fmt(ini)}).</p>`;
+    } else $("cRes2").innerHTML = "<p>Escribe dos valores diferentes de cero.</p>";
 
     const A = num("cExacto"), B = num("cAprox");
     $("cRes3").innerHTML = Number.isFinite(A) && Number.isFinite(B) && A !== 0 ? `
       <p class="grande"><mark>${pct(Math.abs(A - B) / Math.abs(A) * 100)}</mark></p>
-      ${txb(`\\frac{|A-B|}{A}\\cdot 100=\\frac{|${N(A)}-${P(B)}|}{${N(A)}}\\cdot 100`)}` : "<p>El valor exacto A no puede ser cero.</p>";
+      ${txb(`\\frac{|A-B|}{|A|}\\cdot 100=\\frac{|${N(A)}-${P(B)}|}{|${N(A)}|}\\cdot 100=${N(Math.abs(A - B) / Math.abs(A) * 100, 2)}\\,\\%`)}` : "<p>El valor exacto A no puede ser cero.</p>";
 
     const o = num("cOcu"), p = num("cPob"), n = num("cPot");
     if (Number.isFinite(o) && p > 0 && n >= 0) {
@@ -292,11 +337,17 @@
   }
 
   function leerCategorias(txt) {
-    const cuenta = new Map(), lineas = txt.split(/\n+/).map(l => l.trim()).filter(Boolean);
+    // «rojo», «Rojo» y « ROJO » son la misma categoría: se agrupan sin mayúsculas y se muestra la primera forma escrita
+    const cuenta = new Map(), nombre = new Map(), lineas = txt.split(/\n+/).map(l => l.trim()).filter(Boolean);
+    const sumar = (c, f) => { const k = c.replace(/\s+/g, " ").toLocaleLowerCase("es"); if (!nombre.has(k)) nombre.set(k, c); cuenta.set(k, (cuenta.get(k) || 0) + f); };
     const conConteo = lineas.length && lineas.every(l => /^(.+?)\s*[:;\t=]\s*(\d+)$/.test(l));
-    if (conConteo) for (const l of lineas) { const [, c, f] = l.match(/^(.+?)\s*[:;\t=]\s*(\d+)$/); cuenta.set(c, (cuenta.get(c) || 0) + Number(f)); }
-    else for (const c of txt.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean)) cuenta.set(c, (cuenta.get(c) || 0) + 1);
-    return [...cuenta];
+    if (conConteo) for (const l of lineas) { const [, c, f] = l.match(/^(.+?)\s*[:;\t=]\s*(\d+)$/); sumar(c, Number(f)); }
+    else {
+      // Una sola línea sin comas ni punto y coma ("Si No Si Si"): los espacios separan las respuestas
+      const unaLinea = !/[\n,;]/.test(txt.trim()) && txt.trim().split(/\s+/).length >= 3;
+      for (const c of txt.split(unaLinea ? /\s+/ : /[\n,;]+/).map(s => s.trim()).filter(Boolean)) sumar(c, 1);
+    }
+    return [...cuenta].map(([k, f]) => [nombre.get(k), f]);
   }
 
   function renderOrganizacion() {
@@ -332,6 +383,8 @@
     if (n <= 14) avisos.push("Esta técnica requiere más de 14 datos.");
     if (tec === "maximo" && (n < 30 || n > 300)) avisos.push("La técnica del máximo entero se aplica con 30 a 300 datos.");
     if (tec === "sturges" && n >= 17000) avisos.push("Sturges se aplica con menos de 17 000 datos.");
+    const vacias = A.filas.length - 1 - A.filas.findLastIndex(r => r.f > 0);
+    if (vacias > 0) avisos.push(`Al redondear t hacia arriba, ${vacias === 1 ? "la última clase quedó vacía" : `las últimas ${vacias} clases quedaron vacías`} (el dato mayor es ${fmt(A.D)}). Se conservan las k = ${A.k} clases que pide la técnica; si tu docente lo permite, puedes quitarlas.`);
     const nombre = { sturges: "Técnica de Sturges", maximo: "Técnica del máximo entero", arbitraria: "Técnica de distribución arbitraria" }[tec];
     out.innerHTML = `<h3>${nombre}</h3>
       ${avisos.map(a => `<p class="estado error">${a}</p>`).join("")}
@@ -347,14 +400,16 @@
       </ol>
       ${tablaCuantitativa(A.filas, d, true)}
       ${tablaCalculos(A.filas, { n, dec: d, conIntervalo: true, datos: [...VALORES].sort((a, b) => a - b) })}
-      ${histogramaSVG(A.filas, d)}`;
+      ${histogramaSVG(A.filas, d)}
+      ${ojivasHTML(A.filas, d)}`;
   }
   $("oTecnica").addEventListener("change", actualizarDatos);
   $("oK").addEventListener("input", renderOrganizacion);
 
   /* ================= U1 · Posición ================= */
   // Posición y dispersión comparten el modo (no clasificados / tabla) y la tabla de frecuencias
-  const modoTabla = () => document.querySelector('input[name="pModo"]:checked').value;
+  // Si ningún botón está marcado (p. ej. un guardado antiguo del navegador) se usa el otro tema o la tabla
+  const modoTabla = () => (document.querySelector('input[name="pModo"]:checked') || document.querySelector('input[name="dModo"]:checked') || { value: "c" }).value;
   const sincronizarModo = v => document.querySelectorAll(`input[name="pModo"][value="${v}"], input[name="dModo"][value="${v}"]`).forEach(x => x.checked = true);
   document.querySelectorAll('input[name="pModo"], input[name="dModo"]').forEach(r => r.addEventListener("change", () => {
     sincronizarModo(r.value);
@@ -366,7 +421,7 @@
     $("pTabla").value.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach((l, i) => {
       const t = l.replace(/[\[\]();]/g, " ").split(/[\s,]+/).filter(Boolean), p = t.map(Number);
       toks.push(...t.slice(0, 2));
-      if (p.length >= 3 && p.slice(0, 3).every(Number.isFinite) && p[1] > p[0] && p[2] >= 0) filas.push({ li: p[0], ls: p[1], f: p[2] });
+      if (p.length >= 3 && p.slice(0, 3).every(Number.isFinite) && p[1] > p[0] && p[2] >= 0 && Number.isInteger(p[2])) filas.push({ li: p[0], ls: p[1], f: p[2] });
       else errores.push(i + 1);
     });
     return { filas, errores, dec: Math.min(decimalesTexto(toks), 6) };
@@ -374,8 +429,17 @@
 
   function tablaClasificada() {
     const { filas, errores, dec } = leerTabla(), est = $("pTablaEstado");
-    est.className = errores.length ? "estado error" : "estado";
-    est.textContent = errores.length ? `Revisa la fila ${errores.join(", ")}: debe tener límite inferior, límite superior mayor y frecuencia.` : "";
+    // Los intervalos deben ir seguidos: el límite superior de una clase es el inferior de la siguiente
+    const saltos = [];
+    for (let i = 1; i < filas.length; i++) {
+      const a = filas[i - 1], b = filas[i];
+      if (Math.abs(b.li - a.ls) > 1e-9) saltos.push(`${b.li < a.ls ? "se superponen" : "hay un hueco entre"} [${fmt(a.li)} ; ${fmt(a.ls)}) y [${fmt(b.li)} ; ${fmt(b.ls)})`);
+    }
+    const msgs = [];
+    if (errores.length) msgs.push(`Revisa la fila ${errores.join(", ")}: debe tener límite inferior, límite superior mayor y una frecuencia entera no negativa.`);
+    if (saltos.length) msgs.push(`Los intervalos deben ir seguidos y ordenados: ${saltos.slice(0, 3).join("; ")}${saltos.length > 3 ? "…" : ""}.`);
+    est.className = msgs.length ? "estado error" : "estado";
+    est.textContent = msgs.join(" ");
     if (!filas.length || filas.reduce((a, r) => a + r.f, 0) === 0) return null;
     return { ...E.completarTabla(filas), dec };
   }
@@ -442,7 +506,8 @@
           <li><strong>Q₂</strong>: ${pasoCuantilC(E.cuantilAgrupado(T, 2, 4), "Q₂", 2, 4, n)}</li>
           <li><strong>Q₃</strong>: ${pasoCuantilC(M.q3, "Q₃", 3, 4, n)}</li>
           <li><strong>Q₄</strong>: ${pasoCuantilC(E.cuantilAgrupado(T, 4, 4), "Q₄", 4, 4, n)}</li>
-        </ol>`;
+        </ol>
+        ${ojivasHTML(T.filas, T.dec)}`;
     }
     renderCuantil();
     renderPonderada();
@@ -872,27 +937,40 @@
 
   function parsearCSV(txt) {
     txt = txt.replace(/^\uFEFF/, "");
-    const primera = txt.split(/\r?\n/).find(l => l.trim()) || "";
-    const cuenta = c => primera.split(c).length - 1;
-    const sep = ["\t", ";", ","].reduce((a, c) => cuenta(c) > cuenta(a) ? c : a, ",");
+    const lineas = txt.split(/\r?\n/).filter(l => l.trim());
+    const primera = lineas[0] || "";
+    const cuenta = (l, c) => l.split(c).length - 1;
+    let sep = ["\t", ";", ","].reduce((a, c) => cuenta(primera, c) > cuenta(primera, a) ? c : a, ",");
+    // Encabezado sin separadores ("Monto"): el archivo tiene una sola columna, así que la coma
+    // de "1.234,50" o "980,75" es decimal y no separa columnas (salvo que el resto use ; o tabulador)
+    if (!["\t", ";", ","].some(c => cuenta(primera, c))) {
+      const resto = lineas.slice(1, 20);
+      sep = ["\t", ";"].find(c => resto.length && resto.every(l => cuenta(l, c) > 0)) || "\u0000";
+    }
     const filas = [];
-    let fila = [], celda = "", comillas = false;
+    let fila = [], celda = "", comillas = false, citada = false;
+    // Una celda entre comillas como "1,5" en un CSV separado por comas es un número con coma decimal
+    const cerrar = () => {
+      let c = celda.trim();
+      if (citada && sep === "," && /^[-+]?\d+,\d+$/.test(c)) c = c.replace(",", ".");
+      fila.push(c); celda = ""; citada = false;
+    };
     for (let i = 0; i < txt.length; i++) {
       const ch = txt[i];
       if (comillas) {
         if (ch === '"' && txt[i + 1] === '"') { celda += '"'; i++; }
         else if (ch === '"') comillas = false;
         else celda += ch;
-      } else if (ch === '"') comillas = true;
-      else if (ch === sep) { fila.push(celda.trim()); celda = ""; }
+      } else if (ch === '"') { comillas = true; citada = true; }
+      else if (ch === sep) cerrar();
       else if (ch === "\n" || ch === "\r") {
         if (ch === "\r" && txt[i + 1] === "\n") i++;
-        fila.push(celda.trim()); celda = "";
+        cerrar();
         if (fila.some(c => c !== "")) filas.push(fila);
         fila = [];
       } else celda += ch;
     }
-    fila.push(celda.trim());
+    cerrar();
     if (fila.some(c => c !== "")) filas.push(fila);
     return { sep, filas };
   }
@@ -929,6 +1007,10 @@
   async function leerArchivo(f) {
     const buf = await f.arrayBuffer();
     if (/\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) {
+      // Un Excel/ODS real empieza con la firma ZIP (PK), la de Excel 97 (D0 CF) o es XML/HTML
+      const b = new Uint8Array(buf.slice(0, 8));
+      const firma = (b[0] === 0x50 && b[1] === 0x4B) || (b[0] === 0xD0 && b[1] === 0xCF) || /^\s*</.test(new TextDecoder().decode(b));
+      if (!firma) throw new Error(`${f.name} no es un archivo de Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx o .csv.`);
       if (!window.XLSX) await cargarScript("vendor/sheetjs/xlsx.full.min.js");
       const wb = XLSX.read(buf, { cellNF: true });
       const hojas = wb.SheetNames.map(nombre => ({ nombre, filas: filasHoja(wb.Sheets[nombre]) })).filter(h => h.filas.length);
@@ -974,8 +1056,15 @@
   function columnas(filas, sep) {
     const ncol = Math.max(...filas.map(f => f.length));
     const esNum = c => textoNum(c, sep) !== null;
+    // Una sola columna de texto (Bebida, Coca-Cola, Pepsi, Coca-Cola…): la primera fila es encabezado
+    // si no se repite en ninguna otra fila mientras que las respuestas sí se repiten
+    const unaColumnaTexto = () => {
+      if (ncol !== 1 || filas.length < 3 || filas.some(f => esNum(f[0] || ""))) return false;
+      const resto = filas.slice(1).map(f => String(f[0]).trim().toLowerCase()), cab = String(filas[0][0]).trim().toLowerCase();
+      return !resto.includes(cab) && new Set(resto).size < resto.length;
+    };
     const conCab = filas.length > 1 && (filas[0].some((c, j) => c !== "" && !esNum(c) && esNum(filas[1][j] || ""))
-      || (ncol > 1 && filas[0].every(c => !esNum(c))));
+      || (ncol > 1 && filas[0].every(c => !esNum(c))) || unaColumnaTexto());
     const cuerpo = conCab ? filas.slice(1) : filas;
     return Array.from({ length: ncol }, (_, j) => {
       const celdas = cuerpo.map(f => f[j] || "").filter(c => c !== "" && !/^total/i.test(c));
@@ -1058,21 +1147,55 @@
     const est = $("pTablaEstado");
     if (!lineas.length) { est.className = "estado error"; est.textContent = `No encontré filas con límite inferior, límite superior y frecuencia en ${libro.nombre}.`; return; }
     $("pTabla").value = lineas.join("\n");
-    renderPosicion();
-    est.className = "estado"; est.textContent = `${lineas.length} intervalos leídos de ${libro.nombre}.`;
+    renderTema();
+    const aviso = est.classList.contains("error") ? " " + est.textContent : ""; // conserva avisos de huecos o solapes
+    est.textContent = `${lineas.length} intervalos leídos de ${libro.nombre}.${aviso}`;
   }));
 
   /* ----- Media ponderada: valores y pesos ----- */
   $("pPondArchivo").addEventListener("click", () => pedirArchivo("pPondEstado", libro => {
-    const nums = primeraHojaUtil(libro, filas => { const c = columnas(filas, libro.sep).filter(c => c.numerica); return c.length >= 2 ? c : null; }) || [];
-    if (nums.length < 2) { const est = $("pPondEstado"); est.className = "estado error"; est.textContent = `${libro.nombre} necesita dos columnas con números: valores y pesos.`; return; }
-    $("pPondV").value = nums[0].txts.join(", ");
-    $("pPondW").value = nums[1].txts.join(", ");
+    // Se leen fila por fila para que un valor sin peso (celda vacía) no desplace los demás
+    const par = primeraHojaUtil(libro, filas => {
+      const cols = columnas(filas, libro.sep), j = cols.map((c, i) => c.numerica ? i : -1).filter(i => i >= 0);
+      if (j.length < 2) return null;
+      const v = [], w = []; let saltadas = 0;
+      filas.forEach((f, i) => {
+        const a = textoNum(f[j[0]] ?? "", libro.sep), b = textoNum(f[j[1]] ?? "", libro.sep);
+        if (a !== null && b !== null) { v.push(a); w.push(b); }
+        else if (i > 0 || a !== null || b !== null) saltadas++; // la primera fila sin números es el encabezado
+      });
+      return v.length ? { v, w, saltadas } : null;
+    });
+    const est = $("pPondEstado");
+    if (!par) { est.className = "estado error"; est.textContent = `${libro.nombre} necesita dos columnas con números: valores y pesos.`; return; }
+    $("pPondV").value = par.v.join(", ");
+    $("pPondW").value = par.w.join(", ");
     renderPonderada();
+    const saltadas = par.saltadas;
+    est.className = saltadas ? "estado error" : "estado";
+    est.textContent = `${par.v.length} pares leídos de ${libro.nombre}.${saltadas ? ` Se omitie${saltadas === 1 ? "ó 1 fila a la que" : `ron ${saltadas} filas a las que`} le${saltadas === 1 ? "" : "s"} faltaba el valor o el peso.` : ""}`;
   }));
 
   /* ----- Chi-cuadrado: tabla de contingencia ----- */
+  // Datos sin agrupar (una fila por persona: Sexo, Fuma): se cuentan las combinaciones de las dos primeras columnas
+  function tablaCruzada(filas, sep) {
+    const cuerpo = filas.slice(1).filter(f => (f[0] ?? "") !== "" && (f[1] ?? "") !== "");
+    if (filas[0].length < 2 || cuerpo.length < 2 || cuerpo.some(f => textoNum(f[0], sep) !== null && textoNum(f[1], sep) !== null)) return null;
+    const fil = [...new Set(cuerpo.map(f => f[0]))], col = [...new Set(cuerpo.map(f => f[1]))];
+    if (fil.length < 2 || col.length < 2) return null;
+    const m = fil.map(a => col.map(b => cuerpo.filter(f => f[0] === a && f[1] === b).length));
+    return { n: cuerpo.length, tabla: [[filas[0][0], ...col], ...fil.map((a, i) => [a, ...m[i].map(String)])] };
+  }
   $("xArchivo").addEventListener("click", () => pedirArchivo("xEstado", libro => {
+    const conNumeros = libro.hojas.some(h => h.filas.slice(1).some(f => f.slice(1).some(c => textoNum(c, libro.sep) !== null)));
+    const cruzada = !conNumeros && tablaCruzada(libro.hojas[0].filas, libro.sep);
+    if (cruzada) {
+      $("xTabla").value = cruzada.tabla.map(f => f.map(c => String(c).replace(/,/g, " ")).join(", ")).join("\n");
+      renderChi();
+      $("xEstado").className = "estado";
+      $("xEstado").textContent = `${libro.nombre} tiene una fila por persona: se contaron ${cruzada.n} respuestas para armar la tabla de contingencia.`;
+      return;
+    }
     let filas = (primeraHojaUtil(libro, fs => fs.length >= 3 && fs.slice(1).some(f => f.slice(1).some(c => textoNum(c, libro.sep) !== null)) ? fs : null) || libro.hojas[0].filas)
       .filter(f => !/^total/i.test(String(f[0]).trim()));
     const totalCol = filas[0].findIndex(c => /^total/i.test(String(c).trim()));
@@ -1164,7 +1287,8 @@
     if (red.reduce((a, b) => a + b, 0) !== n) { // método del mayor residuo
       final = exact.map(Math.floor);
       const orden = exact.map((e, i) => [e - final[i], i]).sort((x, y) => y[0] - x[0]);
-      for (let j = 0; j < n - final.reduce((a, b) => a + b, 0); j++) final[orden[j][1]]++;
+      const faltan = n - final.reduce((a, b) => a + b, 0); // se calcula una sola vez: dentro del for cambiaría en cada vuelta
+      for (let j = 0; j < faltan; j++) final[orden[j % orden.length][1]]++;
       ajuste = true;
     }
     const grupos = [...new Set(filas.map(f => f.estrato))];
@@ -1270,7 +1394,8 @@
     ["Organización de datos", "u1-organizacion", [
       ["Sturges", "k=1+3{,}3\\log n"], ["Máximo entero", "k=\\lfloor 10\\log n\\rfloor"], ["Longitud de alcance", "l_a=D-d+c"],
       ["Tamaño de clase", "t=\\frac{l_a}{k}\\;(\\text{hacia arriba})"], ["Marca de clase", "x_i=\\frac{L_i+L_s}{2}"],
-      ["Frecuencia relativa", "h_i=\\frac{f_i}{n}"], ["Porcentaje", "p_i=h_i\\cdot 100"], ["Acumulada", "F_i=F_{i-1}+f_i"], ["Relativa acumulada", "H_i=\\frac{F_i}{n}"]]],
+      ["Frecuencia relativa", "h_i=\\frac{f_i}{n}"], ["Porcentaje", "p_i=h_i\\cdot 100"], ["Acumulada", "F_i=F_{i-1}+f_i"], ["Relativa acumulada", "H_i=\\frac{F_i}{n}"],
+      ["Ojiva «menor que»", "(L_s,\\;F_i)\\text{, desde }(L_1,\\;0)"], ["Ojiva «mayor que»", "(L_i,\\;n-F_{i-1})\\text{, hasta }(L_{s,k},\\;0)"]]],
     ["Medidas de posición", "u1-posicion", [
       ["Media (no clasificados)", "\\bar{x}=\\frac{\\sum x_i}{n}"], ["Media (clasificados)", "\\bar{x}=\\frac{\\sum x_i f_i}{n}"], ["Media geométrica", "\\bar{x}_g=\\sqrt[n]{x_1x_2\\cdots x_n}"],
       ["Media armónica", "\\bar{x}_h=\\frac{n}{\\sum \\frac{1}{x_i}}"], ["Media ponderada", "\\bar{x}_p=\\frac{\\sum w_i x_i}{\\sum w_i}"],
@@ -1349,7 +1474,11 @@
     try { datos = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { datos = null; }
     if (!datos) return false;
     for (const e of campos()) {
-      if (e.type === "radio") { if (datos["radio:" + e.name] !== undefined) e.checked = datos["radio:" + e.name] === e.value; }
+      if (e.type === "radio") {
+        // Solo se restaura si el valor guardado existe todavía; si no, el grupo quedaría sin ninguna opción marcada
+        const v = datos["radio:" + e.name];
+        if (v !== undefined && document.querySelector(`input[name="${e.name}"][value="${v}"]`)) e.checked = v === e.value;
+      }
       else if (e.id in datos) { if (e.type === "checkbox") e.checked = !!datos[e.id]; else e.value = datos[e.id]; }
     }
     return true;
