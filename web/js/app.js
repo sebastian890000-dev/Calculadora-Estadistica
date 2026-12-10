@@ -795,8 +795,8 @@
     renderIntervalo();
   });
   $("iDesdeDatos").addEventListener("click", () => {
-    if (!D) { $("iRes").innerHTML = "<p>Primero escribe datos en un tema de la Unidad 1 (por ejemplo, Medidas de dispersión).</p>"; return; }
-    $("iTipo").value = "t"; $("iN").value = D.n; $("iX").value = +D.media.toFixed(6); $("iS").value = +D.s.toFixed(6);
+    if (!D) { $("iRes").innerHTML = "<p>Primero escribe al menos dos números en «Tus datos», arriba.</p>"; return; }
+    $("iTipo").value = "t"; ajustarIntervalo(); $("iN").value = D.n; $("iX").value = +D.media.toFixed(6); $("iS").value = +D.s.toFixed(6);
     renderIntervalo();
   });
 
@@ -867,10 +867,20 @@
     renderHipotesis();
   });
   $("hDesdeDatos").addEventListener("click", () => {
-    if (!D) { $("hRes").innerHTML = "<p>Primero escribe datos en un tema de la Unidad 1 (por ejemplo, Medidas de dispersión).</p>"; return; }
-    $("hTipo").value = "t"; $("hN").value = D.n; $("hX").value = +D.media.toFixed(6); $("hS").value = +D.s.toFixed(6);
+    if (!D) { $("hRes").innerHTML = "<p>Primero escribe al menos dos números en «Tus datos», arriba.</p>"; return; }
+    $("hTipo").value = "t"; ajustarHipotesis(); $("hN").value = D.n; $("hX").value = +D.media.toFixed(6); $("hS").value = +D.s.toFixed(6);
     renderHipotesis();
   });
+
+  // En la Unidad 4, al escribir o cargar datos en «Tus datos» se pasan solos n, x̄ y s (no al solo cambiar de tema)
+  function datosAUnidad4() {
+    if (!D) return;
+    if (temaActual === "u4-intervalos" && $("iTipo").value !== "p") $("iDesdeDatos").click();
+    if (temaActual === "u4-hipotesis" && $("hTipo").value !== "p") $("hDesdeDatos").click();
+  }
+  // setTimeout: corre después de actualizarDatos, que se registra más abajo y recalcula D
+  $("datos").addEventListener("input", () => setTimeout(datosAUnidad4));
+  $("comaDecimal").addEventListener("change", () => setTimeout(datosAUnidad4));
 
   /* ================= U4 · Chi-cuadrado ================= */
   const EJ_CHI = {
@@ -1098,7 +1108,10 @@
     const sel = $("csvColumna");
     sel.innerHTML = CSV.cols.map((c, j) => `<option value="${j}">${esc(c.nom)} (${c.numerica ? "numérica" : "texto"}, ${c.celdas.length})</option>`).join("");
     const cualitativa = temaActual === "u1-organizacion" && $("oTecnica").value === "cualitativa";
-    const pref = CSV.cols.findIndex(c => cualitativa ? !c.numerica : c.numerica);
+    // Una columna 1, 2, 3, … n solo numera las filas (N.º, Transmisión): se prefiere la siguiente columna numérica
+    const esIndice = c => c.txts.length > 2 && c.txts.every((t, i) => Number(t) === Number(c.txts[0]) + i);
+    let pref = CSV.cols.findIndex(c => cualitativa ? !c.numerica : c.numerica && !esIndice(c));
+    if (pref < 0) pref = CSV.cols.findIndex(c => cualitativa ? !c.numerica : c.numerica);
     sel.value = String(pref >= 0 ? pref : 0);
     usarColumnaCSV();
   }
@@ -1115,6 +1128,7 @@
       if (temaActual === "u1-organizacion" && $("oTecnica").value !== "cualitativa") $("oTecnica").value = "cualitativa";
     }
     actualizarDatos();
+    datosAUnidad4();
     const descartes = c.numerica ? c.celdas.length - c.txts.length : 0;
     if (descartes) { const est = $("estadoDatos"); est.className = "estado error"; est.textContent += ` Se ignoraron ${descartes} celdas no numéricas de la columna.`; }
   }

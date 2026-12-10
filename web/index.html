@@ -285,10 +285,12 @@ Librerías, 4</textarea>
       </article>
 
       <!-- ================= UNIDAD 4 · INTERVALOS ================= -->
-      <article class="tema" id="u4-intervalos" hidden>
+      <article class="tema" id="u4-intervalos" data-usa-datos hidden>
         <p class="ubicacion">Unidad 4 · 4.1</p>
         <h2>Estimación e intervalos de confianza</h2>
         <p class="intro">Z si se conoce la desviación poblacional σ; t de Student si no se conoce. Para proporciones, Z con aproximación normal.</p>
+        <p class="ayuda">¿Tienes los datos sueltos (por ejemplo, 20 tiempos medidos)? Pégalos o carga un Excel/CSV en «Tus datos»: n, x̄ y s se calculan solos y se usa t de Student (σ desconocida).</p>
+        <div class="slot-datos"></div>
         <section class="hoja">
           <div class="form">
             <label>Caso
@@ -316,7 +318,7 @@ Librerías, 4</textarea>
             <label>Éxitos x<input type="number" id="iPx" value="360" min="0" step="1"></label>
           </div>
           <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="iEjemplos"></span>
-            <button type="button" class="sec" id="iDesdeDatos">Usar mis datos</button></div>
+            <button type="button" class="sec" id="iDesdeDatos">Usar «Tus datos»</button></div>
           <div class="resultado" id="iRes" aria-live="polite"></div>
         </section>
         <section class="hoja">
@@ -344,10 +346,12 @@ C, 815, 25</textarea>
       </article>
 
       <!-- ================= UNIDAD 4 · HIPÓTESIS ================= -->
-      <article class="tema" id="u4-hipotesis" hidden>
+      <article class="tema" id="u4-hipotesis" data-usa-datos hidden>
         <p class="ubicacion">Unidad 4 · 4.2</p>
         <h2>Pruebas de hipótesis Z y t</h2>
         <p class="intro">Formular hipótesis, fijar α, elegir la prueba, calcular el estadístico, obtener el valor p y decidir.</p>
+        <p class="ayuda">¿Tienes los datos sueltos (por ejemplo, 20 tiempos medidos)? Pégalos o carga un Excel/CSV en «Tus datos»: n, x̄ y s se calculan solos y se usa t de Student (σ desconocida).</p>
+        <div class="slot-datos"></div>
         <section class="hoja">
           <div class="form">
             <label>Prueba
@@ -383,7 +387,7 @@ C, 815, 25</textarea>
             <label>Éxitos x<input type="number" id="hPx" value="465" min="0" step="1"></label>
           </div>
           <div class="fila"><span class="ayuda">Ejemplos del tema:</span><span class="ejemplos" id="hEjemplos"></span>
-            <button type="button" class="sec" id="hDesdeDatos">Usar mis datos</button></div>
+            <button type="button" class="sec" id="hDesdeDatos">Usar «Tus datos»</button></div>
           <div class="resultado" id="hRes" aria-live="polite"></div>
         </section>
         <details class="hoja repaso">
@@ -434,6 +438,6 @@ C, 815, 25</textarea>
 <footer class="pie">Lo que escribes se guarda en este navegador para la próxima vez. <button type="button" class="enlace" id="btnOlvidar">Borrar lo guardado</button></footer>
 <input type="file" id="archivoGeneral" accept=".csv,.txt,.xlsx,.xls,.ods,text/csv,text/plain" hidden>
 <script src="js/estadistica.js?v=14"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>
